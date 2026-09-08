@@ -13,3 +13,4 @@ export const images = {
   signin:
     "https://res.cloudinary.com/elpis-cloud/image/upload/v1742054871/teacat-books/static/signin.jpg",
 };
+
