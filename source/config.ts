@@ -1,5 +1,6 @@
 // Site Constants
 export const tokenCookieName = "teacat-books-user-token";
+export const cookieConsentCookieName = "teacat-cookie-consent";
 
 // Dynamic paths
 export const host = process.env.NEXT_PUBLIC_HOST || "http://localhost:3000";

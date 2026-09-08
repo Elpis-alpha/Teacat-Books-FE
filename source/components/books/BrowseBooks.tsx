@@ -56,7 +56,7 @@ const BrowseBooks = (props: BrowseBookProps) => {
     <>
       <div className="w-full px-6 md:px-10 xl:px-16 py-4 sm:py-10 text-base sm:text-xl flex-1 flex">
         <div className="max-w-[1640px] w-full flex-1 flex justify-center gap-5 sm:gap-10 mx-auto">
-          <div className="w-[210px] hidden slg:block">
+          <div className="w-[240px] hidden slg:block">
             <SideBar
               author={author}
               sort={sort}

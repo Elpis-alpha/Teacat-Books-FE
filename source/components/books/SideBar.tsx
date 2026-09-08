@@ -19,335 +19,160 @@ interface SideBarProps {
   tags: TagType[];
   setTags: Dispatch<SetStateAction<TagType[]>>;
 }
+
+type SortItem = {
+  label: string;
+  type: BookSortType["type"];
+  defaultOrder: "asc" | "desc";
+};
+
+const sortItems: SortItem[] = [
+  { label: "Title", type: "title", defaultOrder: "asc" },
+  { label: "Price", type: "price", defaultOrder: "asc" },
+  { label: "Recent", type: "epubUpdatedAt", defaultOrder: "desc" },
+  { label: "Rating", type: "averageRating", defaultOrder: "desc" },
+  { label: "Reviews", type: "numberOfReviews", defaultOrder: "desc" },
+  { label: "Published", type: "createdAt", defaultOrder: "desc" },
+  { label: "Availability", type: "availableCopies", defaultOrder: "desc" },
+  { label: "Word Count", type: "wordCount", defaultOrder: "desc" },
+];
+
 const SideBar = (props: SideBarProps) => {
   const { disabled, filter, sort, author } = props;
 
+  const filterItems: { label: string; value: BookFilterType }[] = [
+    { label: "All Books", value: { type: null } },
+    ...(author
+      ? [
+          {
+            label: "Author: " + author.name,
+            value: { type: "author", authorID: author._id } as BookFilterType,
+          },
+        ]
+      : []),
+    { label: "New Books", value: { type: "new-books" } },
+    { label: "Ongoing Books", value: { type: "ongoing-books" } },
+    { label: "Completed Books", value: { type: "completed-books" } },
+  ];
+
+  const filterIsActive = (value: BookFilterType) =>
+    value.type === "author"
+      ? filter.type === "author"
+      : filter.type === value.type;
+
   return (
-    <div className="block w-full h-full font-bold text-lg sm:text-xl max-slg:py-10 max-slg:px-8 overflow-auto">
-      <h3 className="text-2xl mb-4">Tag</h3>
-      <div className="">
-        <MultiTextInputV2
-          value={props.tags.map((x) => ({ id: x.slug, text: x.title }))}
-          onChange={(val) => {
-            props.setTags(val.map((x) => ({ slug: x.id, title: x.text })));
-            props.fetchViaTags(val.map((x) => ({ slug: x.id, title: x.text })));
-          }}
-          readonly={disabled}
-          getValue={async (q) => {
-            if (!q || q.trim().length < 1) return null;
-            const res = await getApiJson(routes.tag.one(q));
-
-            const id = res?.tag?.slug;
-            const text = res?.tag?.title;
-
-            if (typeof id !== "string" || typeof text !== "string") {
-              toast.error("Failed to add.");
-              return null;
-            }
-            return { id, text };
-          }}
-          searchValue={async (q) => {
-            if (!q || q.trim().length < 1) return null;
-            const res = await getApiJson(routes.tag.search(q));
-
-            const tags = res?.tags;
-
-            if (typeof tags !== "object" || !Array.isArray(tags)) {
-              return null;
-            }
-            return tags.map((x) => ({
-              id: x.slug || "untitled",
-              text: x.title || "Untitled",
-            }));
-          }}
-          placeholder="Tag"
-          smallerPaddings
-        />
-      </div>
-      <h3 className="text-2xl mb-4 mt-8">Filters</h3>
-      <div className="flex flex-col gap-3 items-start ">
-        <button
-          disabled={disabled}
-          className={
-            classes.filter +
-            (filter.type === null ? classes.active : classes.inactive)
-          }
-          onClick={() => props.fetchViaFilter({ type: null })}
-        >
-          All Books
-        </button>
-        {author && (
+    <div className="block w-full h-full font-proxima max-slg:py-10 max-slg:px-8 max-slg:overflow-auto">
+      <div className="flex items-baseline justify-between border-b border-white/10 pb-2 mb-4">
+        <h3 className="font-bold text-lg">Tag</h3>
+        {filter.type !== null && (
           <button
             disabled={disabled}
-            className={
-              classes.filter +
-              (filter.type === "author" ? classes.active : classes.inactive)
-            }
-            onClick={() =>
-              props.fetchViaFilter({ type: "author", authorID: author._id })
-            }
+            onClick={() => props.fetchViaFilter({ type: null })}
+            className="text-sm text-highlight hover:underline font-normal"
           >
-            <span className={classes.inner}>{"Author: " + author.name}</span>
+            Clear filters
           </button>
         )}
-        <button
-          disabled={disabled}
-          className={
-            classes.filter +
-            (filter.type === "new-books" ? classes.active : classes.inactive)
-          }
-          onClick={() => props.fetchViaFilter({ type: "new-books" })}
-        >
-          <span className={classes.inner}>New Books</span>
-        </button>
-        <button
-          disabled={disabled}
-          className={
-            classes.filter +
-            (filter.type === "ongoing-books"
-              ? classes.active
-              : classes.inactive)
-          }
-          onClick={() => props.fetchViaFilter({ type: "ongoing-books" })}
-        >
-          <span className={classes.inner}>Ongoing Books</span>
-        </button>
-        <button
-          disabled={disabled}
-          className={
-            classes.filter +
-            (filter.type === "completed-books"
-              ? classes.active
-              : classes.inactive)
-          }
-          onClick={() => props.fetchViaFilter({ type: "completed-books" })}
-        >
-          <span className={classes.inner}>Completed Books</span>
-        </button>
       </div>
-      <h3 className="text-2xl mb-4 mt-8">Sort</h3>
-      <div className="flex flex-col gap-3 items-start ">
-        <button // Title
-          disabled={disabled}
-          className={
-            classes.initial +
-            (sort.type === "title" ? classes.active : classes.inactive)
+      <MultiTextInputV2
+        value={props.tags.map((x) => ({ id: x.slug, text: x.title }))}
+        onChange={(val) => {
+          props.setTags(val.map((x) => ({ slug: x.id, title: x.text })));
+          props.fetchViaTags(val.map((x) => ({ slug: x.id, title: x.text })));
+        }}
+        readonly={disabled}
+        getValue={async (q) => {
+          if (!q || q.trim().length < 1) return null;
+          const res = await getApiJson(routes.tag.one(q));
+
+          const id = res?.tag?.slug;
+          const text = res?.tag?.title;
+
+          if (typeof id !== "string" || typeof text !== "string") {
+            toast.error("Failed to add.");
+            return null;
           }
-          onClick={() => {
-            props.fetchViaSort({
-              type: "title",
-              order:
-                sort.type === "title" && sort.order === "asc" ? "desc" : "asc",
-            });
-          }}
-        >
-          <span className={classes.inner}>Title</span>
-          <span className="bg-current h-5 w-[3px]" />
-          {sort.type === "title" && sort.order === "desc" ? (
-            <FaCircleUp className="text-xl" />
-          ) : (
-            <FaCircleDown className="text-xl" />
-          )}
-        </button>
-        <button // Price
-          disabled={disabled}
-          className={
-            classes.initial +
-            (sort.type === "price" ? classes.active : classes.inactive)
+          return { id, text };
+        }}
+        searchValue={async (q) => {
+          if (!q || q.trim().length < 1) return null;
+          const res = await getApiJson(routes.tag.search(q));
+
+          const tags = res?.tags;
+
+          if (typeof tags !== "object" || !Array.isArray(tags)) {
+            return null;
           }
-          onClick={() => {
-            props.fetchViaSort({
-              type: "price",
-              order:
-                sort.type === "price" && sort.order === "asc" ? "desc" : "asc",
-            });
-          }}
-        >
-          <span className={classes.inner}>Price</span>
-          <span className="bg-current h-5 w-[3px]" />
-          {sort.type === "price" && sort.order === "desc" ? (
-            <FaCircleUp className="text-xl" />
-          ) : (
-            <FaCircleDown className="text-xl" />
-          )}
-        </button>
-        <button // Recent
-          disabled={disabled}
-          className={
-            classes.initial +
-            (sort.type === "epubUpdatedAt" ? classes.active : classes.inactive)
-          }
-          onClick={() => {
-            props.fetchViaSort({
-              type: "epubUpdatedAt",
-              order:
-                sort.type === "epubUpdatedAt" && sort.order === "desc"
-                  ? "asc"
-                  : "desc",
-            });
-          }}
-        >
-          <span className={classes.inner}>Recent</span>
-          <span className="bg-current h-5 w-[3px]" />
-          {sort.type === "epubUpdatedAt" && sort.order === "asc" ? (
-            <FaCircleDown className="text-xl" />
-          ) : (
-            <FaCircleUp className="text-xl" />
-          )}
-        </button>
-        <button // Rating
-          disabled={disabled}
-          className={
-            classes.initial +
-            (sort.type === "averageRating" ? classes.active : classes.inactive)
-          }
-          onClick={() => {
-            props.fetchViaSort({
-              type: "averageRating",
-              order:
-                sort.type === "averageRating" && sort.order === "desc"
-                  ? "asc"
-                  : "desc",
-            });
-          }}
-        >
-          <span className={classes.inner}>Rating</span>
-          <span className="bg-current h-5 w-[3px]" />
-          {sort.type === "averageRating" && sort.order === "asc" ? (
-            <FaCircleDown className="text-xl" />
-          ) : (
-            <FaCircleUp className="text-xl" />
-          )}
-        </button>
-        <button // Reviews
-          disabled={disabled}
-          className={
-            classes.initial +
-            (sort.type === "numberOfReviews"
-              ? classes.active
-              : classes.inactive)
-          }
-          onClick={() => {
-            props.fetchViaSort({
-              type: "numberOfReviews",
-              order:
-                sort.type === "numberOfReviews" && sort.order === "desc"
-                  ? "asc"
-                  : "desc",
-            });
-          }}
-        >
-          <span className={classes.inner}>Reviews</span>
-          <span className="bg-current h-5 w-[3px]" />
-          {sort.type === "numberOfReviews" && sort.order === "asc" ? (
-            <FaCircleDown className="text-xl" />
-          ) : (
-            <FaCircleUp className="text-xl" />
-          )}
-        </button>
-        <button // Published
-          disabled={disabled}
-          className={
-            classes.initial +
-            (sort.type === "createdAt" ? classes.active : classes.inactive)
-          }
-          onClick={() => {
-            props.fetchViaSort({
-              type: "createdAt",
-              order:
-                sort.type === "createdAt" && sort.order === "desc"
-                  ? "asc"
-                  : "desc",
-            });
-          }}
-        >
-          <span className={classes.inner}>Published</span>
-          <span className="bg-current h-5 w-[3px]" />
-          {sort.type === "createdAt" && sort.order === "asc" ? (
-            <FaCircleDown className="text-xl" />
-          ) : (
-            <FaCircleUp className="text-xl" />
-          )}
-        </button>
-        <button // Availability
-          disabled={disabled}
-          className={
-            classes.initial +
-            (sort.type === "availableCopies"
-              ? classes.active
-              : classes.inactive)
-          }
-          onClick={() => {
-            props.fetchViaSort({
-              type: "availableCopies",
-              order:
-                sort.type === "availableCopies" && sort.order === "desc"
-                  ? "asc"
-                  : "desc",
-            });
-          }}
-        >
-          <span className={classes.inner}>Availability</span>
-          <span className="bg-current h-5 w-[3px]" />
-          {sort.type === "availableCopies" && sort.order === "asc" ? (
-            <FaCircleDown className="text-xl" />
-          ) : (
-            <FaCircleUp className="text-xl" />
-          )}
-        </button>
-        <button // Word Count
-          disabled={disabled}
-          className={
-            classes.initial +
-            (sort.type === "wordCount" ? classes.active : classes.inactive)
-          }
-          onClick={() => {
-            props.fetchViaSort({
-              type: "wordCount",
-              order:
-                sort.type === "wordCount" && sort.order === "desc"
-                  ? "asc"
-                  : "desc",
-            });
-          }}
-        >
-          <span className={classes.inner}>Word Count</span>
-          <span className="bg-current h-5 w-[3px]" />
-          {sort.type === "wordCount" && sort.order === "asc" ? (
-            <FaCircleDown className="text-xl" />
-          ) : (
-            <FaCircleUp className="text-xl" />
-          )}
-        </button>
+          return tags.map((x) => ({
+            id: x.slug || "untitled",
+            text: x.title || "Untitled",
+          }));
+        }}
+        placeholder="Tag"
+        smallerPaddings
+      />
+
+      <h3 className="font-bold text-lg border-b border-white/10 pb-2 mb-4 mt-8">
+        Filters
+      </h3>
+      <div className="flex flex-col gap-2 items-stretch">
+        {filterItems.map((item) => (
+          <button
+            key={item.label}
+            disabled={disabled}
+            onClick={() => props.fetchViaFilter(item.value)}
+            className={
+              "px-4 py-2 rounded-lg text-left line-clamp-1 " +
+              (filterIsActive(item.value)
+                ? "bg-white text-black"
+                : "bg-white/5 hover:bg-white/10 text-white")
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <h3 className="font-bold text-lg border-b border-white/10 pb-2 mb-4 mt-8">
+        Sort
+      </h3>
+      <div className="flex flex-col gap-2 items-stretch">
+        {sortItems.map((item) => {
+          const isActive = sort.type === item.type;
+          const shownOrder = isActive ? sort.order : item.defaultOrder;
+          const Arrow = shownOrder === "desc" ? FaCircleUp : FaCircleDown;
+          return (
+            <button
+              key={item.type}
+              disabled={disabled}
+              aria-label={`Sort by ${item.label}, ${
+                shownOrder === "asc" ? "ascending" : "descending"
+              }`}
+              className={
+                "px-4 py-2 rounded-lg flex items-center justify-between gap-3 text-left " +
+                (isActive
+                  ? "bg-white text-black"
+                  : "bg-white/5 hover:bg-white/10 text-white")
+              }
+              onClick={() => {
+                props.fetchViaSort({
+                  type: item.type,
+                  order:
+                    sort.type === item.type && sort.order === item.defaultOrder
+                      ? item.defaultOrder === "asc"
+                        ? "desc"
+                        : "asc"
+                      : item.defaultOrder,
+                } as BookSortType);
+              }}
+            >
+              <span className="line-clamp-1">{item.label}</span>
+              <Arrow className="text-lg shrink-0" />
+            </button>
+          );
+        })}
       </div>
     </div>
   );
 };
 export default SideBar;
-
-// export type BookSortType =
-//   | { type: "averageRating"; order: "desc" | "asc" }
-//   | { type: "numberOfReviews"; order: "desc" | "asc" }
-//   | { type: "createdAt"; order: "desc" | "asc" }
-//   | { type: "epubUpdatedAt"; order: "desc" | "asc" }
-//   | { type: "title"; order: "desc" | "asc" }
-//   | { type: "wordCount"; order: "desc" | "asc" }
-//   | { type: "availableCopies"; order: "desc" | "asc" }
-//   | { type: "price"; order: "desc" | "asc" };
-
-// export type BookFilterType =
-//   | { type: null }
-//   | { type: "new-books" }
-//   | { type: "completed-books" }
-//   | { type: "ongoing-books" }
-
-//   | { type: "author"; authorID: string };
-const classes = {
-  initial:
-    "px-5 py-2 rounded-lg border-white border-3 transition  duration-300 flex items-center justify-start gap-3 text-left ",
-  active: "bg-white text-black",
-  inactive: "bg-transparent text-white",
-  inner: "line-clamp-1",
-  filter:
-    "px-5 py-2 rounded-lg border-white border-3 transition duration-300 line-clamp-1 text-left ",
-};

@@ -8,6 +8,7 @@ import FetchAppData from "../general/FetchAppData";
 import ModalsContainer from "../modals/ModalsContainer";
 import NavBar from "../general/NavBar";
 import Footer from "../general/Footer";
+import CookieConsent from "../general/CookieConsent";
 
 const AppProvider = ({ children }: { children: ReactNode }) => {
   return (
@@ -17,6 +18,7 @@ const AppProvider = ({ children }: { children: ReactNode }) => {
       {children}
       <Footer />
       <ModalsContainer />
+      <CookieConsent />
       <Toaster position="top-center" />
       <FetchAppData />
     </Provider>
