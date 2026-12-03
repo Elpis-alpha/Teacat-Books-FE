@@ -1,23 +1,31 @@
-import "swiper/css";
-import { NormalPage } from "@/source/components/reusable/SimplePages";
-import WelcomeHero from "@/source/components/home/WelcomeHero";
-import FeaturedBooks from "@/source/components/home/FeaturedBooks";
-import HowItWorks from "@/source/components/home/HowItWorks";
-import NewArrivals from "@/source/components/home/NewArrivals";
-import WhyChooseUS from "@/source/components/home/WhyChooseUS";
-import AuthorsCTA from "@/source/components/home/AuthorsCTA";
-import ClosingCTA from "@/source/components/home/ClosingCTA";
+import type { Metadata } from "next";
+import { HomePage } from "@/source/components/home/HomePage";
+import { getHomeData } from "@/source/components/home/getHomeData";
 
-export default function Home() {
-  return (
-    <NormalPage useStart>
-      <WelcomeHero />
-      <FeaturedBooks />
-      <HowItWorks />
-      <NewArrivals />
-      <WhyChooseUS />
-      <AuthorsCTA />
-      <ClosingCTA />
-    </NormalPage>
-  );
+/** Same as HOME_REVALIDATE in getHomeData (segment config must be a literal). */
+export const revalidate = 120;
+
+const description =
+  "A lending library for independent fiction. Every book has a fixed number of numbered copies: borrow one free for fourteen days, or buy the book and keep it.";
+
+export const metadata: Metadata = {
+  title: { absolute: "Teacat Books: borrow or buy independent fiction" },
+  description,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "/",
+    title: "Teacat Books: borrow or buy independent fiction",
+    description,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Teacat Books: borrow or buy independent fiction",
+    description,
+  },
+};
+
+export default async function Home() {
+  const data = await getHomeData();
+  return <HomePage data={data} />;
 }
