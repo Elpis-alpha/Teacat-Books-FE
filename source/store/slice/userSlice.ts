@@ -25,11 +25,6 @@ const UserSlice = createSlice({
       state.loading = false;
     },
 
-    setUserTest: (state, { payload }: { payload: boolean }) => {
-      state.tested = payload;
-      state.loading = false;
-    },
-
     setUserLoading: (state, { payload }: { payload: boolean }) => {
       state.loading = payload;
     },
@@ -89,24 +84,17 @@ const UserSlice = createSlice({
       if (!state.data) return;
       state.data.author = payload;
     },
-
-    setUserBorrowLockdown: (state, { payload }: { payload: string }) => {
-      if (!state.data) return;
-      state.data.borrowLockdownEndsAt = payload;
-    },
   },
 });
 export default UserSlice.reducer;
 export const {
   setUserData,
-  setUserTest,
   removeUserData,
   setUserLoading,
   setUserName,
   setUserBio,
   setUserKeepBorrowHistoryPrivate,
   setUserAvatar,
-  setUserBorrowLockdown,
   setUserDiscord,
   setUserMail,
   setUserTwitter,

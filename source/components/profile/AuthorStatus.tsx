@@ -8,14 +8,12 @@ import routes from "@/source/api/routes";
 import { Button, Callout, Field, Input, StatusBadge, Textarea, useConfirm } from "@/source/components/ui";
 import { dur, ease } from "@/source/lib/motion";
 import { notify } from "@/source/lib/notify";
+import { isSolanaAddress } from "@/source/lib/validate";
 import { useAppDispatch, useAppSelector } from "@/source/store/hooks";
 import { setModal } from "@/source/store/slice/UIslice";
 import { setUserAuthor } from "@/source/store/slice/userSlice";
 import type { AuthorTicket } from "@/source/types/states";
 import { ProfileSection } from "./ProfileSection";
-
-// Solana addresses are base58, 32 to 44 characters. The server does the real check.
-const WALLET_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 type Mode = "apply" | "remove" | null;
 
@@ -55,7 +53,7 @@ const AuthorStatus = () => {
     const v: typeof errors = {};
     if (mode === "apply") {
       if (!wallet.trim()) v.wallet = "Enter your wallet address.";
-      else if (!WALLET_RE.test(wallet.trim())) v.wallet = "That does not look like a Solana wallet address. Check it and try again.";
+      else if (!isSolanaAddress(wallet.trim())) v.wallet = "That does not look like a Solana wallet address. Check it and try again.";
     }
     if (!message.trim()) v.message = mode === "apply" ? "Tell the reviewers a little about your books." : "Tell the reviewers why you are stepping back.";
     setErrors(v);

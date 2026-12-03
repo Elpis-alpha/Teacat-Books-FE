@@ -55,7 +55,6 @@ interface UIStateType {
         type?: "borrow-book" | "buy-book" | "author-ticket" | "review-book" | "set-theme"
         data?: string;
       };
-  changeTheme: number;
   updateMyBooks: number;
   hasReviewed: string;
 }
