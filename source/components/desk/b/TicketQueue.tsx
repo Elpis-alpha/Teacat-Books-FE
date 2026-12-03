@@ -358,7 +358,7 @@ export function TicketQueue<T extends QueueTicket>({ noun, load, row, detail, se
   const listCard = (
     <section
       aria-label={`${noun}, ${q ? "search result" : tab}`}
-      className={cn("flex min-h-0 flex-col overflow-hidden rounded-card border border-line bg-card lg:h-full", list.isRefreshing && "[&_ul]:opacity-70")}
+      className={cn("flex min-h-0 flex-col overflow-hidden rounded-card border border-line bg-card lg:max-h-[36rem] [@media(min-height:56rem)]:lg:max-h-none [@media(min-height:56rem)]:lg:h-full", list.isRefreshing && "[&_ul]:opacity-70")}
     >
       {showSkeleton ? (
         <div aria-busy="true" className="flex flex-col">
@@ -461,7 +461,7 @@ export function TicketQueue<T extends QueueTicket>({ noun, load, row, detail, se
   const parts = showing ? detail(showing, ctxFor(showing, isDesktop ? "pane" : "sheet")) : null;
 
   const detailPane = (
-    <section aria-label="Ticket details" className="hidden min-h-0 overflow-hidden rounded-card border border-line bg-card lg:flex lg:h-full lg:flex-col">
+    <section aria-label="Ticket details" className="hidden min-h-0 overflow-hidden rounded-card border border-line bg-card lg:flex lg:flex-col [@media(min-height:56rem)]:lg:h-full">
       {isDesktop && selected && parts ? (
         <motion.div
           key={selected._id}
@@ -472,7 +472,7 @@ export function TicketQueue<T extends QueueTicket>({ noun, load, row, detail, se
         >
           <div className="shrink-0 border-b border-line px-6 pb-4 pt-5">{parts.header}</div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">{parts.body}</div>
-          {parts.footer && <div className="shrink-0 border-t border-line bg-raised/50 px-6 py-4">{parts.footer}</div>}
+          {parts.footer && <div className="sticky bottom-0 z-10 shrink-0 border-t border-line bg-raised px-6 py-4">{parts.footer}</div>}
         </motion.div>
       ) : (
         <div className="flex flex-1 items-center justify-center p-8">
@@ -496,7 +496,7 @@ export function TicketQueue<T extends QueueTicket>({ noun, load, row, detail, se
   return (
     <div className="flex flex-col gap-4">
       {header}
-      <div className="grid gap-6 lg:h-[calc(100dvh-var(--topbar-h)-17rem)] lg:min-h-[44rem] lg:grid-cols-[minmax(340px,420px)_minmax(0,1fr)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(340px,420px)_minmax(0,1fr)] lg:items-start [@media(min-height:56rem)]:lg:h-[calc(100dvh-var(--topbar-h)-17rem)] [@media(min-height:56rem)]:lg:min-h-[26rem] [@media(min-height:56rem)]:lg:items-stretch">
         {listCard}
         {detailPane}
       </div>
