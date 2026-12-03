@@ -8,8 +8,10 @@ export function CatalogueError() {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [tried, setTried] = useState(false);
+  // The hero above already ends with generous padding; like the featured
+  // shelf, this adds only a small top gap.
   return (
-    <div className="container-page py-16 md:py-24">
+    <div className="container-page pb-16 pt-4 md:pb-24 md:pt-4">
       <ErrorState
         title="We could not load the catalogue."
         description={

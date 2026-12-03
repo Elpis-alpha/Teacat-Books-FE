@@ -21,6 +21,9 @@ export function HomePage({ data }: { data: HomeData }) {
     .filter((p): p is number => typeof p === "number" && p > 0);
   const minPrice = prices.length ? Math.min(...prices) : null;
   const failed = data.status === "error";
+  // One empty state for an empty library, not one per shelf; a missing
+  // featured shelf is simply left out when newer books exist.
+  const noBooks = data.featured.length === 0 && data.newArrivals.length === 0;
 
   return (
     <PageShell width="full" padded={false}>
@@ -30,12 +33,12 @@ export function HomePage({ data }: { data: HomeData }) {
         {failed ? (
           <CatalogueError />
         ) : (
-          <FeaturedShelf books={data.featured} />
+          (data.featured.length > 0 || noBooks) && <FeaturedShelf books={data.featured} />
         )}
         <LendingSteps dates={data.dates} minPrice={minPrice} />
         {!failed && (
           <>
-            <JustShelved books={data.newArrivals} />
+            {data.newArrivals.length > 0 && <JustShelved books={data.newArrivals} />}
             <ShelfTags tags={data.tags} />
             <BackSoon books={data.backSoon} />
           </>
