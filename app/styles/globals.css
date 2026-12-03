@@ -1,247 +1,842 @@
+/*
+ * The Reading Room: global styles for Teacat Books.
+ * Spec: docs/upgrade/01-design-system.md. Owned by the foundation workstream;
+ * only the marked reader section at the end belongs to workstream 13.
+ */
 @import "tailwindcss";
-@import "./others.css";
 
-@theme {
-  /* COLORS */
-  --color-highlight: #4169e2;
-  --color-highlight-dark: #2f4b8f;
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-  --color-main-bg: #161a26;
-  --color-sub-bg: #202336;
+/* ------------------------------------------------------------------------ */
+/* 1. Raw token values per theme                                            */
+/* ------------------------------------------------------------------------ */
 
-  --color-good-green: #1d8735;
-  --color-good-green-dark: #085419;
+:root,
+[data-theme="light"] {
+  color-scheme: light;
 
-  --color-bad-red: #ff0000;
-  --color-bad-red-dark: #870000;
+  --paper: #edf1e7;
+  --paper-sunk: #e2e9da;
+  --card: #f8faf4;
+  --raised: #ffffff;
+  --ink: #14231c;
+  --ink-2: #43554a;
+  --ink-3: #5e6f64;
+  --line: #ccd5c4;
+  --line-strong: #a8b6a1;
+  --leaf: #1e5c46;
+  --leaf-hover: #174a38;
+  --on-leaf: #f3f8ee;
+  --leaf-soft: #d6e6d7;
+  --tea: #c2812a;
+  --tea-ink: #7e4b0c;
+  --on-tea: #20140a;
+  --tea-soft: #f2e1c2;
+  --stamp: #a62646;
+  --on-stamp: #fff4f5;
+  --stamp-soft: #f4d6dc;
+  --sky: #2a5f8b;
+  --sky-soft: #d8e6f0;
+  --scrim: rgb(12 24 18 / 0.46);
 
-  --color-weird-teal: #00708e;
-  --color-weird-teal-dark: #00445c;
+  --sh-rest: 0 1px 0 rgb(20 35 28 / 0.04), 0 1px 3px rgb(20 35 28 / 0.06);
+  --sh-lift: 0 2px 4px rgb(20 35 28 / 0.06), 0 12px 28px -8px rgb(20 35 28 / 0.18);
+  --sh-float: 0 8px 16px -4px rgb(20 35 28 / 0.12), 0 32px 64px -16px rgb(20 35 28 / 0.28);
+  /* Floating surfaces get a hairline only in Lamplight. */
+  --float-border: transparent;
 
-  /* FONTS */
-  --font-miller: var(--font-miller), serif;
-  --font-proxima: var(--font-proxima), sans-serif;
+  /* Book object */
+  --book-shadow: rgb(20 35 28 / 0.38);
+  --book-shadow-rest: 0.55;
+  --book-shadow-hover: 0.7;
+  --book-pages-a: #f3efe2;
+  --book-pages-b: #d9d3c0;
 
-  /* BREAKPOINTS */
-  --breakpoint-*: initial;
-  --breakpoint-xsm: 350px;
-  --breakpoint-ssm: 400px;
-  --breakpoint-smm: 500px;
-  --breakpoint-sm: 640px;
-  --breakpoint-md: 768px;
-  --breakpoint-slg: 900px;
-  --breakpoint-lg: 1024px;
-  --breakpoint-xl: 1280px;
-  --breakpoint-1_5xl: 1400px;
-  --breakpoint-2xl: 1500px;
-  --breakpoint-3xl: 1600px;
-  --breakpoint-4xl: 1700px;
-  --breakpoint-5xl: 1800px;
-  --breakpoint-6xl: 1930px;
-  --breakpoint-7xl: 2570px;
+  /* Shelf */
+  --shelf-inner: rgb(20 35 28 / 0.1);
+
+  /* Paper grain: black noise as alpha */
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.1 -.25'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --grain-opacity: 0.055;
+
+  /* Skeleton shimmer */
+  --skeleton-base: color-mix(in oklab, var(--paper-sunk) 100%, var(--ink) 4%);
+  --skeleton-shine: color-mix(in oklab, var(--paper-sunk) 55%, var(--raised) 45%);
 }
 
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper: #0f1c17;
+  --paper-sunk: #0a1511;
+  --card: #16261f;
+  --raised: #1e3229;
+  --ink: #e9efe3;
+  --ink-2: #b5c3b7;
+  --ink-3: #8b9c8f;
+  --line: #284036;
+  --line-strong: #3e5a4d;
+  --leaf: #86c9a6;
+  --leaf-hover: #9dd7b8;
+  --on-leaf: #0b1913;
+  --leaf-soft: #1c392d;
+  --tea: #e3a74a;
+  --tea-ink: #f0c06e;
+  --on-tea: #1b1206;
+  --tea-soft: #3a2d14;
+  --stamp: #ee7c93;
+  --on-stamp: #2a0b13;
+  --stamp-soft: #43202a;
+  --sky: #8dbee6;
+  --sky-soft: #1a3040;
+  --scrim: rgb(2 8 6 / 0.66);
+
+  --sh-rest: 0 1px 0 rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.12);
+  --sh-lift: 0 2px 4px rgb(0 0 0 / 0.12), 0 12px 28px -8px rgb(0 0 0 / 0.36);
+  --sh-float: 0 8px 16px -4px rgb(0 0 0 / 0.24), 0 32px 64px -16px rgb(0 0 0 / 0.56);
+  --float-border: var(--line);
+
+  --book-shadow: rgb(0 0 0 / 0.6);
+  --book-shadow-rest: 0.7;
+  --book-shadow-hover: 0.85;
+  --book-pages-a: #d9d3c2;
+  --book-pages-b: #b3ac98;
+
+  --shelf-inner: rgb(0 0 0 / 0.4);
+
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.1 -.25'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --grain-opacity: 0.04;
+
+  --skeleton-base: color-mix(in oklab, var(--card) 100%, var(--ink) 3%);
+  --skeleton-shine: color-mix(in oklab, var(--card) 70%, var(--ink) 9%);
+}
+
+:root {
+  /* Motion tokens (mirrored in source/lib/motion.ts) */
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --dur-4: 520ms;
+
+  /* Layout */
+  --gutter: clamp(1.25rem, 4vw, 3.5rem);
+  --topbar-h: 56px;
+  --tabbar-h: 0px;
+
+  /* The loan slip is paper in both themes. These are not theme tokens. */
+  --slip-paper: #fbf7ea;
+  --slip-ink: #1b241f;
+  --slip-stamp: #a62646;
+  --slip-green: #1e5c46;
+}
+[data-theme="dark"] {
+  --slip-paper: #e9e2cc;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --topbar-h: 64px;
+  }
+}
+@media (max-width: 47.99rem) {
+  :root {
+    /* Mobile tab bar height (without the safe-area inset). */
+    --tabbar-h: 64px;
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* 2. Tailwind theme                                                        */
+/* ------------------------------------------------------------------------ */
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-sunk: var(--paper-sunk);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-leaf: var(--leaf);
+  --color-leaf-hover: var(--leaf-hover);
+  --color-on-leaf: var(--on-leaf);
+  --color-leaf-soft: var(--leaf-soft);
+  --color-tea: var(--tea);
+  --color-tea-ink: var(--tea-ink);
+  --color-on-tea: var(--on-tea);
+  --color-tea-soft: var(--tea-soft);
+  --color-stamp: var(--stamp);
+  --color-on-stamp: var(--on-stamp);
+  --color-stamp-soft: var(--stamp-soft);
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
+  --color-scrim: var(--scrim);
+
+  --shadow-rest: var(--sh-rest);
+  --shadow-lift: var(--sh-lift);
+  --shadow-float: var(--sh-float);
+}
+
+@theme {
+  /* Fonts. next/font sets --ff-* on <html>; no self reference. */
+  --font-display: var(--ff-display), "Iowan Old Style", Georgia, serif;
+  --font-sans: var(--ff-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-reading: var(--ff-reading), Georgia, serif;
+  --font-miller: var(--ff-miller), Georgia, serif;
+  --font-proxima: var(--ff-proxima), ui-sans-serif, system-ui, sans-serif;
+
+  /* Type scale */
+  --text-display: clamp(2.75rem, 1.2rem + 6.4vw, 6.5rem);
+  --text-display--line-height: 0.96;
+  --text-display--letter-spacing: -0.02em;
+  --text-h1: clamp(2.125rem, 1.5rem + 2.6vw, 3.5rem);
+  --text-h1--line-height: 1.05;
+  --text-h1--letter-spacing: -0.015em;
+  --text-h2: clamp(1.625rem, 1.3rem + 1.4vw, 2.375rem);
+  --text-h2--line-height: 1.12;
+  --text-h2--letter-spacing: -0.01em;
+  --text-h3: 1.375rem;
+  --text-h3--line-height: 1.25;
+  --text-lead: 1.1875rem;
+  --text-lead--line-height: 1.55;
+  --text-body: 1rem;
+  --text-body--line-height: 1.6;
+  --text-read: 1.0625rem;
+  --text-read--line-height: 1.75;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-xs: 0.78125rem;
+  --text-xs--line-height: 1.4;
+  --text-xs--font-weight: 500;
+
+  /* Radii (rounded-cover is an @utility below) */
+  --radius-slip: 3px;
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-sheet: 24px;
+
+  /* Easings */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Extra breakpoint; Tailwind defaults stay. */
+  --breakpoint-xs: 25rem;
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-spin: spin 0.8s linear infinite;
+}
+
+@utility rounded-cover {
+  border-radius: 2px 5px 5px 2px;
+}
+
+@utility container-page {
+  width: 100%;
+  max-width: calc(82.5rem + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+@utility container-read {
+  width: 100%;
+  max-width: calc(46rem + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+@utility container-desk {
+  width: 100%;
+  max-width: calc(90rem + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Stamped type: only for loan-slip dates and copy numbers. */
+@utility stamp-text {
+  font-family: var(--font-sans);
+  font-stretch: 75%;
+  font-variation-settings: "wdth" 75;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility measure {
+  max-width: 68ch;
+}
+@utility measure-read {
+  max-width: 72ch;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Floating surfaces: shadow plus a hairline in Lamplight. */
+@utility surface-float {
+  background-color: var(--raised);
+  box-shadow: var(--sh-float);
+  outline: 1px solid var(--float-border);
+  outline-offset: -1px;
+}
+@utility surface-lift {
+  background-color: var(--raised);
+  box-shadow: var(--sh-lift);
+  outline: 1px solid var(--float-border);
+  outline-offset: -1px;
+}
+
+/* Skeleton shimmer: slow gradient sweep. */
+@utility skeleton {
+  background-color: var(--skeleton-base);
+  background-image: linear-gradient(
+    100deg,
+    transparent 20%,
+    var(--skeleton-shine) 50%,
+    transparent 80%
+  );
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: var(--animate-shimmer);
+}
+
+/* Hover transition helpers (declared per component, specific properties). */
+@utility transition-colors-1 {
+  transition-property: color, background-color, border-color, outline-color,
+    text-decoration-color, fill, stroke;
+  transition-duration: var(--dur-1);
+  transition-timing-function: var(--ease-out);
+}
+
+/* ------------------------------------------------------------------------ */
+/* 3. Base                                                                  */
+/* ------------------------------------------------------------------------ */
+
 @layer base {
-  * {
-    box-sizing: border-box;
-    position: relative;
-    font-family: inherit;
-    font-size: inherit;
-    font-weight: inherit;
-    font-style: inherit;
-    word-break: break-word;
-  }
-
-  *[class*="hover:"] {
-    transition: color 0.4s, background-color 0.4s, left 0.4s, opacity 0.4s,
-      transform 0.4s;
-  }
-
-  *:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    animation: none !important;
-  }
-
-  input:read-only:not([type="file"]),
-  .readonly-input,
-  textarea:read-only {
-    opacity: 0.5;
-    cursor: not-allowed;
-    animation: none !important;
-  }
-
-  *[aria-disabled="true"],
-  a[aria-disabled="true"],
-  .disabled,
-  a.disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    animation: none !important;
-  }
-
   html {
-    background-color: var(--color-main-bg);
+    background-color: var(--paper);
+    color: var(--ink);
+    scrollbar-gutter: stable;
+    scrollbar-color: var(--line-strong) transparent;
+    scrollbar-width: thin;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    @apply text-base;
-    color: #ffffff;
-    min-height: 100vh;
-    max-width: 100%;
-    background-color: var(--color-main-bg);
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  ::-webkit-scrollbar {
-    width: 5px;
-    height: 5px;
-  }
-  ::-webkit-scrollbar-track {
-    background: #676d97;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: #010018;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: #000000;
-  }
-
-  input,
-  textarea {
-    outline: 0 none;
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    color: var(--ink);
     background: transparent;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-synthesis: none;
   }
 
-  /* Chrome, Safari, Edge, Opera */
+  /* Paper grain, fixed behind everything. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--grain);
+    background-size: 220px 220px;
+    opacity: var(--grain-opacity);
+  }
+
+  ::selection {
+    background-color: var(--leaf-soft);
+    color: var(--ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  p,
+  li,
+  dd,
+  blockquote {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--leaf);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--ink-3);
+    opacity: 1;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  img,
+  svg,
+  video {
+    display: block;
+  }
+
+  /* Number inputs without spinners (NumberInput draws its own). */
   input::-webkit-outer-spin-button,
   input::-webkit-inner-spin-button {
     -webkit-appearance: none;
     margin: 0;
   }
-
-  /* Firefox */
   input[type="number"] {
     appearance: textfield;
     -moz-appearance: textfield;
   }
 
-  *::placeholder {
-    opacity: 0.38;
-    color: #fff;
-  }
-
-  img {
-    object-fit: contain;
-  }
-
-  button {
-    cursor: pointer;
-    background-color: transparent;
-    border: none;
-    outline: none;
-  }
-
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus,
-  input:-webkit-autofill:active {
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: #ffffff;
-    transition: background-color 5000s ease-in-out 0s;
-    box-shadow: inset 0 0 20px 20px #23232329;
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--ink);
+    caret-color: var(--ink);
+    -webkit-box-shadow: 0 0 0 1000px var(--leaf-soft) inset;
+    box-shadow: 0 0 0 1000px var(--leaf-soft) inset;
+    transition: background-color 600000s 0s;
   }
 
-  input.bl-auto:-webkit-autofill,
-  input.bl-auto:-webkit-autofill:hover,
-  input.bl-auto:-webkit-autofill:focus,
-  input.bl-auto:-webkit-autofill:active {
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: #ffffff;
-    transition: background-color 5000s ease-in-out 0s;
-    box-shadow: inset 0 0 20px 40px rgba(255, 255, 255, 0.13);
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--line-strong);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
   }
 
-  .epub-img-center img.epub-special-image {
-    margin-left: auto;
-    margin-right: auto;
+  [hidden] {
+    display: none !important;
   }
 
-  .epub-img-left img.epub-special-image {
-    margin-right: auto;
+  /* Radix scroll lock: <html> already reserves the scrollbar gutter, so the
+     margin react-remove-scroll adds would shift the page. */
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+    --removed-body-scroll-bar-size: 0px !important;
   }
 
-  .epub-img-right img.epub-special-image {
-    margin-left: auto;
-  }
-
-  .epub-img-center .justify-epub {
-    justify-content: center;
-  }
-
-  .epub-img-left .justify-epub {
-    justify-content: left;
-  }
-
-  .epub-img-right .justify-epub {
-    justify-content: right;
+  /* In-page anchors only. */
+  html:focus-within {
+    scroll-behavior: smooth;
   }
 }
 
-@utility shake {
-  &:hover {
-    @media (hover: hover) {
-      animation: shake-keyframes 0.82s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-      transform: translate3d(0, 0, 0);
-    }
+/* Theme switch: colours animate only inside this window. */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: background-color 0.3s var(--ease-in-out),
+    color 0.3s var(--ease-in-out), border-color 0.3s var(--ease-in-out),
+    fill 0.3s var(--ease-in-out), stroke 0.3s var(--ease-in-out) !important;
+}
+
+/* ------------------------------------------------------------------------ */
+/* 4. Signature component CSS                                               */
+/* ------------------------------------------------------------------------ */
+
+/* 4.1 Book object */
+.book {
+  perspective: 1200px;
+  display: inline-block;
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  /* never stretched by a flex/grid row: the shadow must hug the cover */
+  block-size: fit-content;
+}
+.book__body {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  width: 100%;
+  transform-style: preserve-3d;
+  transform: rotateY(0);
+  transform-origin: 0% 50%;
+  transition: transform var(--dur-3) var(--ease-out);
+  border-radius: 2px 5px 5px 2px;
+}
+.book__face {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  background: var(--paper-sunk);
+  backface-visibility: hidden;
+}
+.book__cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.book__cover[data-loaded="true"] {
+  opacity: 1;
+}
+/* Spine crease and sheen over the cover. */
+.book__body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: 2;
+  background: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 0.28) 0,
+    rgb(255 255 255 / 0.22) 1.2%,
+    rgb(0 0 0 / 0.14) 3.2%,
+    rgb(255 255 255 / 0.1) 5%,
+    transparent 9%,
+    transparent 96%,
+    rgb(0 0 0 / 0.1) 100%
+  );
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.12);
+  pointer-events: none;
+}
+/* Page block, visible when tilted. */
+.book__pages {
+  position: absolute;
+  top: 1.5%;
+  bottom: 1.5%;
+  right: 0;
+  width: 7%;
+  transform: translateX(96%) rotateY(90deg);
+  transform-origin: left;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--book-pages-a) 0 1px,
+    var(--book-pages-b) 1px 2px
+  );
+  border-radius: 0 2px 2px 0;
+}
+/* Cast shadow: a blurred, offset copy below the book. */
+.book__shadow {
+  position: absolute;
+  inset: 6% 4% -4% 8%;
+  z-index: -1;
+  border-radius: 4px;
+  background: var(--book-shadow);
+  filter: blur(14px);
+  transform: translateY(8%);
+  opacity: var(--book-shadow-rest);
+  transition: transform var(--dur-3) var(--ease-out),
+    opacity var(--dur-3) var(--ease-out);
+  pointer-events: none;
+}
+.book--small .book__shadow {
+  filter: blur(7px);
+  inset: 8% 6% -2% 10%;
+}
+@media (hover: hover) {
+  .book--tilt:hover .book__body,
+  a:hover > .book--tilt .book__body,
+  [data-book-hover]:hover .book--tilt .book__body {
+    transform: rotateY(-22deg) translateZ(0);
+  }
+  .book--tilt:hover .book__shadow,
+  a:hover > .book--tilt .book__shadow,
+  [data-book-hover]:hover .book--tilt .book__shadow {
+    transform: translate(6%, 10%);
+    opacity: var(--book-shadow-hover);
+  }
+}
+/* Typeset cover (no image or load error). Covers are physical objects, so the
+   six cloth colours are the same in both themes. */
+.book__typeset[data-cover="0"] { --tc-bg: #1e5c46; --tc-ink: #eef4e6; }
+.book__typeset[data-cover="1"] { --tc-bg: #1b2a23; --tc-ink: #e6c88f; }
+.book__typeset[data-cover="2"] { --tc-bg: #b9782a; --tc-ink: #1f1409; }
+.book__typeset[data-cover="3"] { --tc-bg: #7b2438; --tc-ink: #f6e6e8; }
+.book__typeset[data-cover="4"] { --tc-bg: #284f72; --tc-ink: #eaf2f8; }
+.book__typeset[data-cover="5"] { --tc-bg: #e4dcc3; --tc-ink: #1d2b24; }
+.book__typeset { --tc-rule: color-mix(in oklab, var(--tc-ink) 38%, transparent); }
+.book__typeset {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12% 11% 11% 14%;
+  color: var(--tc-ink);
+  background: var(--tc-bg);
+  border-radius: inherit;
+  container-type: inline-size;
+}
+.book__typeset::after {
+  content: "";
+  position: absolute;
+  inset: 5% 5% 5% 8%;
+  border: 1px solid var(--tc-rule);
+  border-radius: 1px;
+  pointer-events: none;
+}
+.book__typeset-title {
+  font-family: var(--font-display);
+  font-size: clamp(9px, 13cqi, 40px);
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.book__typeset-author {
+  font-family: var(--font-sans);
+  font-size: clamp(6px, 6.4cqi, 15px);
+  line-height: 1.3;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.book--xs .book__typeset-author {
+  display: none;
+}
+
+/* 4.2 Shelf */
+.shelf {
+  position: relative;
+}
+.shelf__row {
+  position: relative;
+  border-bottom: 2px solid var(--line-strong);
+}
+.shelf__ledge {
+  height: 10px;
+  background: var(--paper-sunk);
+  box-shadow: inset 0 4px 5px -2px var(--shelf-inner);
+}
+
+/* 4.3 Loan slip */
+.slip {
+  --slip-rule: rgb(0 0 0 / 0.18);
+  position: relative;
+  background-color: var(--slip-paper);
+  color: var(--slip-ink);
+  border: 1px solid rgb(0 0 0 / 0.12);
+  border-radius: var(--radius-slip);
+  box-shadow: var(--sh-rest);
+}
+.slip::before {
+  /* Faint fibre on the paper. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: var(--grain);
+  background-size: 180px 180px;
+  opacity: 0.05;
+  pointer-events: none;
+}
+[data-theme="dark"] .slip::before {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.1 -.25'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  opacity: 0.08;
+}
+.slip__stamp {
+  color: var(--slip-stamp);
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  filter: url(#ink-rough);
+  mix-blend-mode: multiply;
+}
+.slip__stamp--green {
+  color: var(--slip-green);
+}
+
+/* ------------------------------------------------------------------------ */
+/* 5. Keyframes                                                             */
+/* ------------------------------------------------------------------------ */
+
+@keyframes shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
   }
 }
 
-@utility pop {
-  &:hover {
-    @media (hover: hover) {
-      animation: pop-keyframes 0.8s cubic-bezier(0.25, 1, 0.5, 1) 1;
-    }
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
-@utility vibrate {
-  &:hover {
-    @media (hover: hover) {
-      animation: vibrate-keyfraems 0.3s linear 1;
-    }
+/* `pop` preset in CSS, for Radix content driven by data-state. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@utility animate-pop {
+  &[data-state="open"],
+  &[data-state="delayed-open"],
+  &[data-state="instant-open"] {
+    animation: pop-in var(--dur-2) var(--ease-out);
+  }
+  &[data-state="closed"] {
+    animation: pop-out var(--dur-1) var(--ease-in) forwards;
   }
 }
 
-@utility skeleton {
-  & {
-    animation: skeleton-keyframes 1s linear infinite alternate;
+@keyframes fade-in {
+  from {
+    opacity: 0;
   }
 }
 
-@utility skeleton-text {
-  & {
-    animation: skeleton-text-keyframes 1s linear infinite alternate;
+@keyframes pulse-once {
+  0% {
+    opacity: 1;
+  }
+  35% {
+    opacity: 0.35;
+  }
+  70% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 1;
   }
 }
 
-@utility gsap-init {
-  & {
-    visibility: 0;
+/* ------------------------------------------------------------------------ */
+/* 6. View transitions (cover morph)                                        */
+/* ------------------------------------------------------------------------ */
+
+::view-transition-group(*) {
+  animation-duration: var(--dur-3);
+  animation-timing-function: var(--ease-in-out);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-2);
+}
+::view-transition-image-pair(*) {
+  isolation: auto;
+}
+/* Cover morph: the source cover (pixels known to be loaded) rides on top for
+   the whole move and fades at the very end; the destination may still be
+   decoding underneath, so the morph never flies a blank book. */
+::view-transition-old(*.book) {
+  z-index: 1;
+  mix-blend-mode: normal;
+  animation: vt-book-old var(--dur-3) var(--ease-in-out) both;
+}
+::view-transition-new(*.book) {
+  mix-blend-mode: normal;
+  animation: none;
+  opacity: 1;
+}
+@keyframes vt-book-old {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ------------------------------------------------------------------------ */
+/* 7. Reduced motion                                                        */
+/* ------------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton {
+    animation: none !important;
+    background-image: none;
+  }
+  .book__body,
+  .book__shadow {
+    transition: none !important;
+  }
+  .book--tilt:hover .book__body,
+  a:hover > .book--tilt .book__body,
+  [data-book-hover]:hover .book--tilt .book__body {
+    transform: none !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 
+/* ------------------------------------------------------------------------ */
+/* reader: owned by workstream 13                                           */
+/* ------------------------------------------------------------------------ */
+/* Carried over unchanged from the old stylesheet so the current reader keeps
+   working until workstream 13 rewrites it. */
+.epub-img-center img.epub-special-image {
+  margin-left: auto;
+  margin-right: auto;
+}
+.epub-img-left img.epub-special-image {
+  margin-right: auto;
+}
+.epub-img-right img.epub-special-image {
+  margin-left: auto;
+}
+.epub-img-center .justify-epub {
+  justify-content: center;
+}
+.epub-img-left .justify-epub {
+  justify-content: left;
+}
+.epub-img-right .justify-epub {
+  justify-content: right;
+}
 @utility base-theme-transition {
-  & {
-    transition: color 0.4s, background-color 0.4s, line-height 0.4s;
-  }
+  transition: color 0.4s, background-color 0.4s, line-height 0.4s;
 }
-
 @utility mid-theme-transition {
-  & {
-    transition: padding 0.4s, font-size 0.4s;
-  }
+  transition: padding 0.4s, font-size 0.4s;
 }
