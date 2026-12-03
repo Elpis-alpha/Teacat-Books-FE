@@ -33,6 +33,7 @@ import {
   limitFor,
   MAX_QUERY_LENGTH,
   RATING_OPTIONS,
+  serializeFilters,
   slugTitle,
   sortOptionsFor,
   STATUS_OPTIONS,
@@ -395,6 +396,7 @@ export default function Catalogue({
                   page={Math.min(filters.page, pageCount - 1)}
                   pageCount={pageCount}
                   onPageChange={goToPage}
+                  hrefFor={(page) => `/books${serializeFilters({ ...filters, page })}`}
                   scrollTarget={resultsRef}
                   disabled={data.isRefreshing}
                   aria-label="Catalogue pages"

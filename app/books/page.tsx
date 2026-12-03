@@ -77,15 +77,6 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   ]);
 
   const books = initial.result?.books ?? [];
-  const pageCount = Math.ceil((initial.result?.count ?? 0) / (view === "list" ? LIST_LIMIT : GRID_LIMIT));
-  const hrefFor = (page: number) => {
-    const sp = toParams(raw);
-    sp.delete("page");
-    if (page > 0) sp.set("page", String(page + 1));
-    const qs = sp.toString();
-    return `/books${qs ? `?${qs}` : ""}`;
-  };
-
   return (
     <>
       {books.length > 0 && (
@@ -111,20 +102,6 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
       >
         <Catalogue initial={initial} tags={tags} author={author} defaultView={defaultView} />
       </Suspense>
-      {pageCount > 1 && (
-        <nav aria-label="Catalogue pages (links)" className="sr-only">
-          {filters.page > 0 && (
-            <a rel="prev" href={hrefFor(filters.page - 1)}>
-              Previous page
-            </a>
-          )}
-          {filters.page < pageCount - 1 && (
-            <a rel="next" href={hrefFor(filters.page + 1)}>
-              Next page
-            </a>
-          )}
-        </nav>
-      )}
     </>
   );
 }

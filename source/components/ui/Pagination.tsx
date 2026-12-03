@@ -1,6 +1,7 @@
 "use client";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { cn } from "@/source/lib/cn";
 
 export type PaginationProps = {
@@ -18,6 +19,13 @@ export type PaginationProps = {
    * history entry per page so Back steps through pages.
    */
   syncMode?: "replace" | "push";
+  /**
+   * URL of a page (0-based), for real `<a href>` links that crawlers and
+   * "open in new tab" can follow. Clicks are still handled on the client.
+   * Without it, `syncParam` builds the URL from the current one; with
+   * neither (state-only lists in dialogs) the controls stay buttons.
+   */
+  hrefFor?: (page: number) => string;
   /** Disable while loading. */
   disabled?: boolean;
   /** Pages shown on each side of the current one. Default 1. */
@@ -48,10 +56,17 @@ function range(page: number, count: number, siblings: number): (number | "gap")[
   return out;
 }
 
+/** A plain left click (no modifier) that the page should handle itself. */
+function isPlainClick(e: React.MouseEvent) {
+  return !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+}
+
 /**
  * Prev / numbered pages with ellipsis / next. Hidden when there is one page.
+ * Renders real links (with rel="prev"/"next") when it knows each page's URL.
  *
  *   <Pagination page={list.page} pageCount={list.pageCount} onPageChange={list.setPage} syncParam="page" />
+ *   <Pagination page={p} pageCount={n} onPageChange={go} hrefFor={(p) => `/books?page=${p + 1}`} />
  */
 export function Pagination({
   page,
@@ -59,6 +74,7 @@ export function Pagination({
   onPageChange,
   syncParam,
   syncMode = "replace",
+  hrefFor,
   disabled,
   siblings = 1,
   scrollTarget,
@@ -67,7 +83,26 @@ export function Pagination({
 }: PaginationProps) {
   const router = useRouter();
   const pathname = usePathname();
+  // The query string other filters wrote, read after mount and whenever the
+  // list changes (no hydration mismatch, no Suspense needed for
+  // useSearchParams). Clicks read the live URL in go(); this only feeds hrefs.
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    setSearch(window.location.search);
+  }, [page, pageCount, pathname]);
   if (pageCount <= 1) return null;
+
+  const urlFor =
+    hrefFor ??
+    (syncParam
+      ? (p: number) => {
+          const sp = new URLSearchParams(search);
+          if (p === 0) sp.delete(syncParam);
+          else sp.set(syncParam, String(p + 1));
+          const qs = sp.toString();
+          return `${pathname}${qs ? `?${qs}` : ""}`;
+        }
+      : null);
 
   const go = (p: number) => {
     if (p < 0 || p >= pageCount || p === page) return;
@@ -89,19 +124,56 @@ export function Pagination({
   };
 
   const cell =
-    "inline-flex h-10 min-w-10 items-center justify-center rounded-control px-2 text-sm font-semibold tabular-nums transition-colors duration-(--dur-1) ease-out disabled:cursor-not-allowed disabled:opacity-45";
+    "inline-flex h-10 min-w-10 items-center justify-center rounded-control px-2 text-sm font-semibold tabular-nums transition-colors duration-(--dur-1) ease-out disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:cursor-not-allowed aria-disabled:opacity-45";
+  const idle = "text-ink-2 hover:not-disabled:not-aria-disabled:bg-ink/[.06] hover:not-disabled:not-aria-disabled:text-ink";
+
+  /** A link to page `p` when its URL is known and it exists, else a button. */
+  const control = (
+    p: number,
+    props: { className: string; rel?: "prev" | "next"; "aria-label"?: string; "aria-current"?: "page" },
+    children: React.ReactNode,
+  ) => {
+    const exists = p >= 0 && p < pageCount;
+    if (urlFor && exists) {
+      return (
+        <a
+          {...props}
+          href={urlFor(p)}
+          aria-disabled={disabled || undefined}
+          onClick={(e) => {
+            if (!isPlainClick(e)) return;
+            e.preventDefault();
+            if (!disabled) go(p);
+          }}
+        >
+          {children}
+        </a>
+      );
+    }
+    return (
+      <button
+        type="button"
+        className={props.className}
+        aria-label={props["aria-label"]}
+        aria-current={props["aria-current"]}
+        onClick={() => go(p)}
+        disabled={disabled || !exists}
+      >
+        {children}
+      </button>
+    );
+  };
 
   return (
     <nav aria-label={aria["aria-label"] ?? "Pagination"} className={cn("flex items-center gap-1", className)}>
-      <button
-        type="button"
-        onClick={() => go(page - 1)}
-        disabled={disabled || page === 0}
-        className={cn(cell, "gap-1 pl-2 pr-3 text-ink-2 hover:not-disabled:bg-ink/[.06] hover:not-disabled:text-ink")}
-      >
-        <CaretLeftIcon aria-hidden className="size-4" />
-        <span>Previous</span>
-      </button>
+      {control(
+        page - 1,
+        { rel: "prev", className: cn(cell, idle, "gap-1 pl-2 pr-3") },
+        <>
+          <CaretLeftIcon aria-hidden className="size-4" />
+          <span>Previous</span>
+        </>,
+      )}
       <ol className="hidden items-center gap-1 sm:flex">
         {range(page, pageCount, siblings).map((p, i) =>
           p === "gap" ? (
@@ -110,21 +182,15 @@ export function Pagination({
             </li>
           ) : (
             <li key={p}>
-              <button
-                type="button"
-                onClick={() => go(p)}
-                disabled={disabled}
-                aria-current={p === page ? "page" : undefined}
-                aria-label={`Page ${p + 1}`}
-                className={cn(
-                  cell,
-                  p === page
-                    ? "bg-leaf-soft text-leaf"
-                    : "text-ink-2 hover:not-disabled:bg-ink/[.06] hover:not-disabled:text-ink",
-                )}
-              >
-                {p + 1}
-              </button>
+              {control(
+                p,
+                {
+                  "aria-current": p === page ? "page" : undefined,
+                  "aria-label": `Page ${p + 1}`,
+                  className: cn(cell, p === page ? "bg-leaf-soft text-leaf" : idle),
+                },
+                p + 1,
+              )}
             </li>
           ),
         )}
@@ -132,15 +198,14 @@ export function Pagination({
       <span className="px-2 text-sm tabular-nums text-ink-2 sm:hidden" aria-live="polite">
         Page {page + 1} of {pageCount}
       </span>
-      <button
-        type="button"
-        onClick={() => go(page + 1)}
-        disabled={disabled || page >= pageCount - 1}
-        className={cn(cell, "gap-1 pl-3 pr-2 text-ink-2 hover:not-disabled:bg-ink/[.06] hover:not-disabled:text-ink")}
-      >
-        <span>Next</span>
-        <CaretRightIcon aria-hidden className="size-4" />
-      </button>
+      {control(
+        page + 1,
+        { rel: "next", className: cn(cell, idle, "gap-1 pl-3 pr-2") },
+        <>
+          <span>Next</span>
+          <CaretRightIcon aria-hidden className="size-4" />
+        </>,
+      )}
     </nav>
   );
 }
