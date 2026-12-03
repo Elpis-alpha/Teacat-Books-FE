@@ -90,6 +90,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     );
   }
 
+  const spin = size === "lg" ? 18 : 16;
+  // The loading layer is spinner + gap + label. The idle label is padded by half
+  // that extra on each side so the width never jumps, without a second copy of
+  // the label in the DOM (it would be read twice and show twice in textContent).
+  // Link buttons sit in running text, so they never get the padding.
+  const pad = variant === "link" ? 0 : (spin + 8) / 2;
+  const sizer = typeof loadingText === "string" && !loading;
+
   return (
     <button
       ref={ref}
@@ -100,28 +108,34 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       data-loading={loading || undefined}
       {...props}
     >
-      {/* Both states share one grid cell so the width never jumps. */}
+      {/* Layers share one grid cell. */}
       <span className="grid items-center [grid-template-areas:'stack']">
         <span
+          aria-hidden={loading || undefined}
           className={cn(
             "inline-flex items-center justify-center gap-2 [grid-area:stack]",
             loading && "invisible",
           )}
+          style={{ paddingInline: pad }}
         >
           {leftIcon}
           {children}
           {rightIcon}
         </span>
-        <span
-          aria-hidden={!loading}
-          className={cn(
-            "inline-flex items-center justify-center gap-2 [grid-area:stack]",
-            !loading && "invisible",
-          )}
-        >
-          <Spinner size={size === "lg" ? 18 : 16} />
-          {loadingText ?? children}
-        </span>
+        {sizer && (
+          // Reserves the width of a longer loading text. CSS-generated, so it is
+          // neither in textContent nor announced.
+          <span aria-hidden className="invisible inline-flex items-center gap-2 [grid-area:stack]">
+            <span style={{ width: spin, height: 1 }} />
+            <span data-label={loadingText} className="before:content-[attr(data-label)]" />
+          </span>
+        )}
+        {loading && (
+          <span className="inline-flex items-center justify-center gap-2 [grid-area:stack]">
+            <Spinner size={spin} />
+            {loadingText ?? children}
+          </span>
+        )}
       </span>
     </button>
   );

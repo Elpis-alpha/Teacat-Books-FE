@@ -19,6 +19,8 @@ export type LoanSlipProps = {
   state: LoanSlipState;
   /** Play the stamp landing once on mount (after borrowing). */
   stampOnMount?: boolean;
+  /** With `stampOnMount`: wait this many ms before the stamp lands (e.g. after a dialog opens). Default 0. */
+  stampDelay?: number;
   /** md: an object on the page (rotated). sm: compact, flat, for lists. Default md. */
   size?: "sm" | "md";
   /** Override the resting tilt. Default: md tilts, sm does not. */
@@ -46,6 +48,7 @@ export function LoanSlip({
   bookTitle,
   state,
   stampOnMount = false,
+  stampDelay = 0,
   size = "md",
   tilted,
   className,
@@ -62,14 +65,15 @@ export function LoanSlip({
       const stamp = scope.current.querySelector(".js-stamp");
       const ring = scope.current.querySelector(".js-ring");
       if (!stamp) return;
+      const delay = Math.max(0, stampDelay) / 1000;
       if (reduce) {
-        await animate(stamp, { opacity: [0, 1] }, { duration: 0.15 });
+        await animate(stamp, { opacity: [0, 1] }, { duration: 0.15, delay });
         return;
       }
       await animate(
         stamp,
         { scale: [1.9, 1], opacity: [0, 1], rotate: [-14, -5] },
-        { duration: 0.18, ease: ease.in },
+        { duration: 0.18, ease: ease.in, delay },
       );
       if (cancelled) return;
       if (ring) animate(ring, { opacity: [0.35, 0], scale: [1, 1.15], rotate: -5 }, { duration: 0.4, ease: ease.out });
@@ -152,7 +156,15 @@ export function LoanSlip({
         </div>
       </div>
 
-      <div aria-hidden className={cn("relative flex min-h-[2.25rem] items-center", md ? "px-5 py-2.5" : "px-4 py-2")}>
+      <div
+        aria-hidden
+        className={cn(
+          "relative flex items-center justify-between gap-3",
+          md ? "px-5 py-2.5" : "px-4 py-2",
+          // Overdue: room for the second stamp beside the note, not on top of it.
+          state === "overdue" ? (md ? "min-h-[2.75rem]" : "min-h-[2.5rem]") : "min-h-[2.25rem]",
+        )}
+      >
         {state === "returned" ? (
           <span
             className={cn(
@@ -164,14 +176,14 @@ export function LoanSlip({
             Returned {returnedAt ? formatDate(returnedAt) : ""}
           </span>
         ) : (
-          <p className="text-xs opacity-60">Returns itself at midnight UTC</p>
+          <p className="min-w-0 text-xs opacity-60">Returns itself at midnight UTC</p>
         )}
         {state === "overdue" && (
-          // Second stamp: overlaps the ruled line under the date, never the date itself.
+          // Second stamp, in flow at the right: it can never cover the note or the date.
           <span
             className={cn(
-              "slip__stamp stamp-text absolute whitespace-nowrap",
-              md ? "-top-2 right-4 px-1.5 py-px text-[15px]" : "-top-1.5 right-3 px-1 text-[12px]",
+              "slip__stamp stamp-text shrink-0 whitespace-nowrap",
+              md ? "px-1.5 py-px text-[15px]" : "px-1 text-[12px]",
             )}
             style={{ rotate: "7deg" }}
           >

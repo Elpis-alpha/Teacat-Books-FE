@@ -1,6 +1,7 @@
 "use client";
 import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react";
 import * as RS from "@radix-ui/react-select";
+import { useState } from "react";
 import { cn } from "@/source/lib/cn";
 import { useFieldControl } from "./Field";
 import { controlClasses } from "./Input";
@@ -53,11 +54,19 @@ export function Select({
   ...aria
 }: SelectProps) {
   const field = useFieldControl({ id, disabled, invalid });
+  // Mirror the uncontrolled value so the trigger label can render on the
+  // server: Radix only fills <Value> from the (portalled) item text after mount.
+  const [inner, setInner] = useState(defaultValue);
+  const current = value ?? inner;
+  const selected = current ? options.find((o) => o.value === current) : undefined;
   return (
     <RS.Root
       value={value}
       defaultValue={defaultValue}
-      onValueChange={onValueChange}
+      onValueChange={(v) => {
+        setInner(v);
+        onValueChange?.(v);
+      }}
       disabled={field.disabled}
       name={name}
     >
@@ -75,7 +84,7 @@ export function Select({
         )}
       >
         <span className="truncate">
-          <RS.Value placeholder={placeholder} />
+          <RS.Value placeholder={placeholder}>{selected?.label}</RS.Value>
         </span>
         <RS.Icon asChild>
           <CaretDownIcon aria-hidden className="size-4 shrink-0 text-ink-3" />

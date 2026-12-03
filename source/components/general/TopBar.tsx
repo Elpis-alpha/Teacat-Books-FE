@@ -7,6 +7,7 @@ import { Button } from "@/source/components/ui/Button";
 import { IconButton } from "@/source/components/ui/IconButton";
 import { Skeleton } from "@/source/components/ui/Skeleton";
 import { signInHref, useUser } from "@/source/lib/auth";
+import { chromeFor } from "@/source/lib/chrome";
 import { cn } from "@/source/lib/cn";
 import { useMounted } from "@/source/lib/hooks/useMounted";
 import { useScrolled } from "@/source/lib/hooks/useScrolled";
@@ -20,14 +21,27 @@ type NavLink = { href: string; label: string; match: (p: string) => boolean };
 
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-/** Sticky top bar (hidden on /read). */
+/** Sticky top bar (hidden on /read; logo and theme toggle only on the sign-in pages, see lib/chrome). */
 export function TopBar() {
   const pathname = usePathname() || "/";
   const scrolled = useScrolled(2);
   const { status, isAdmin, isAuthor } = useUser();
   const mounted = useMounted();
 
-  if (pathname.startsWith("/read")) return null;
+  const mode = chromeFor(pathname);
+  if (mode === "none") return null;
+  if (mode === "minimal") {
+    return (
+      <header className="sticky top-0 z-50 h-(--topbar-h) bg-paper/[.82] backdrop-blur-[12px] backdrop-saturate-[1.2]">
+        <div className="container-page flex h-full items-center gap-6">
+          <Logo />
+          <div className="ml-auto flex items-center">
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
+    );
+  }
 
   const links: NavLink[] = [
     { href: "/books", label: "Browse", match: (p) => p.startsWith("/books") || p.startsWith("/book/") },

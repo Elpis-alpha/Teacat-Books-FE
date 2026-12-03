@@ -192,7 +192,8 @@ export function BookCard({
       {onShelf ? <ShelfLedge /> : null}
       <div className={cn("flex min-w-0 flex-col gap-1", onShelf ? "pt-3.5" : "pt-4")}>
         {mine && <Ownership mine={mine} dueAt={dueAt} />}
-        <H className="line-clamp-2 text-body font-semibold leading-snug text-ink">
+        {/* Exactly two lines reserved, so titles of one and two lines align in a row. */}
+        <H className="line-clamp-2 min-h-[2lh] text-body font-semibold leading-snug text-ink">
           <TransitionLink
             href={link}
             className="rounded-sm after:absolute after:inset-0 after:content-[''] hover:text-leaf focus-visible:outline-none focus-visible:after:rounded-[6px] focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-leaf"
@@ -201,9 +202,15 @@ export function BookCard({
           </TransitionLink>
         </H>
         {!hide.author && author?.name && <p className="truncate text-sm text-ink-2">{author.name}</p>}
-        {!hide.rating && (book.numberOfReviews ?? 0) > 0 && (
-          <Rating value={book.averageRating ?? 0} count={book.numberOfReviews} size="sm" className="mt-0.5" />
-        )}
+        {!hide.rating &&
+          ((book.numberOfReviews ?? 0) > 0 ? (
+            <Rating value={book.averageRating ?? 0} count={book.numberOfReviews} size="sm" className="mt-0.5" />
+          ) : (
+            // Unrated: keep the row's height so cards in a row stay aligned.
+            <div aria-hidden className="invisible mt-0.5 flex">
+              <Rating value={0} count={1} size="sm" />
+            </div>
+          ))}
         {(!hide.copies || !hide.price) && (
           <div className="mt-1.5 flex flex-col gap-1.5">
             {!hide.copies && (

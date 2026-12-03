@@ -67,6 +67,8 @@ export const metadata: Metadata = {
   description:
     "Borrow numbered copies of independent fiction for 14 days, or buy a book to keep. A small lending library run by readers and authors.",
   applicationName: "Teacat Books",
+  // Each route's canonical is its own path (resolved against metadataBase).
+  alternates: { canonical: "./" },
   openGraph: {
     type: "website",
     siteName: "Teacat Books",

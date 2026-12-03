@@ -1,3 +1,9 @@
+/**
+ * Ticket status. `processing`: an admin approval is running (EPUB processing
+ * can take a minute); show it like pending, with no cancel or approve actions.
+ */
+export type TicketStatus = "pending" | "processing" | "approved" | "rejected" | "cancelled";
+
 export interface AuthorTicket {
   action: "become-author" | "remove-author";
   author:
@@ -8,7 +14,7 @@ export interface AuthorTicket {
         avatar: string;
       };
   messageForReviewer: string;
-  status: "pending" | "approved" | "rejected" | "cancelled";
+  status: TicketStatus;
 
   reviewer?: string;
   reviewerFeedback?: string;
@@ -37,6 +43,28 @@ export interface OneUser {
     id?: string;
     username?: string;
   };
+  /** Member since (`GET /user/get-one`). */
+  createdAt?: string;
+  /** Approved authors only (`GET /user/get-one`). */
+  authorStats?: AuthorStats;
+  /** `GET /user/search-user`: listed books they authored (0 for non-authors). */
+  booksCount?: number;
+}
+
+export interface AuthorStats {
+  /** Listed (not withdrawn) books. */
+  books: number;
+  reviews: number;
+  averageRating: number;
+}
+
+/** `GET /user/get-me` top-level `stats`. */
+export interface UserStats {
+  /** Loans ever started. */
+  borrowed: number;
+  bought: number;
+  /** Reviews in any status. */
+  reviews: number;
 }
 
 export interface BookTicketInterface {
@@ -57,7 +85,7 @@ export interface BookTicketInterface {
 
   messageForReviewer: string;
   reviewerFeedback?: string;
-  status: "pending" | "approved" | "rejected" | "cancelled";
+  status: TicketStatus;
   dateReviewed?: string;
 
   newBook?: TicketNewBook;
@@ -90,7 +118,7 @@ export interface AuthorTicketInterface {
   action: "become-author" | "remove-author";
   author: string | { _id: string; name: string; avatar: string };
   messageForReviewer: string;
-  status: "pending" | "approved" | "rejected" | "cancelled";
+  status: TicketStatus;
 
   reviewer?: string;
   reviewerFeedback?: string;
@@ -145,6 +173,15 @@ export interface BookInterface {
 
   allowsLLM: boolean;
 
+  /** `GET /book/one` only. */
+  totalChapters?: number;
+  /** `GET /book/one` only: withdrawn books are visible to buyers, the author and admins. */
+  withdrawn?: boolean;
+  /** Lists (`/book/all`, `/book/home`, `/book/mine`): set on the caller's current loan only. */
+  myData?: { dueDate?: string };
+  /** Earliest due date of a borrowed copy when none is free (`/book/home` backSoon). */
+  nextDueBack?: string | null;
+
   createdAt: string;
   updatedAt: string;
 }
@@ -152,7 +189,8 @@ export interface BookInterface {
 export interface BookReviewInterface {
   _id: string;
 
-  book: string | { _id: string; title: string };
+  /** Admin pending list (`/book/reviews?isAdminRequest=true`) also has `mainImage`. */
+  book: string | { _id: string; title: string; mainImage?: string };
   user: string | SimpleUser;
 
   stars: number;

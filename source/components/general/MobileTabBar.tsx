@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { signInHref, useUser } from "@/source/lib/auth";
+import { chromeFor } from "@/source/lib/chrome";
 import { cn } from "@/source/lib/cn";
 import { spring } from "@/source/lib/motion";
 
@@ -23,13 +24,13 @@ function useKeyboardOpen() {
   return open;
 }
 
-/** Bottom tab bar below `md`. Hidden on /read and while typing. */
+/** Bottom tab bar below `md`. Hidden on /read, the sign-in pages and while typing. */
 export function MobileTabBar() {
   const pathname = usePathname() || "/";
   const { status } = useUser();
   const keyboard = useKeyboardOpen();
 
-  if (pathname.startsWith("/read")) return null;
+  if (chromeFor(pathname) !== "full") return null;
 
   const signedOut = status === "signed-out";
   const tabs: Tab[] = [

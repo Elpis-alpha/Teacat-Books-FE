@@ -18,6 +18,7 @@ import UserProvider from "@/source/components/providers/UserProvider";
 import { DeskLayout, type DeskItem } from "@/source/components/ui/DeskLayout";
 import { PageSkeleton } from "@/source/components/ui/PageShell";
 import { useUser } from "@/source/lib/auth";
+import { DESK_CHANGED_EVENT } from "@/source/lib/deskEvents";
 
 type Summary = {
   role?: string;
@@ -29,17 +30,28 @@ type Summary = {
   admin?: { pendingBookTickets?: number; pendingAuthorTickets?: number; pendingReviews?: number };
 };
 
-/** Pending counts for the sidebar badges; tolerates the endpoint being absent. */
+/**
+ * Pending counts for the sidebar badges; tolerates the endpoint being absent.
+ * Refetches on the `teacat:desk-changed` window event (see lib/deskEvents).
+ */
 function useDeskSummary(enabled: boolean) {
   const [summary, setSummary] = useState<Summary | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    getApiJson<Summary>(routes.ticket.summary).then((res) => {
-      if (alive && !res.error) setSummary(res as Summary);
-    });
+    let seq = 0;
+    const load = () => {
+      const mine = ++seq;
+      getApiJson<Summary>(routes.ticket.summary).then((res) => {
+        // Only the latest request may write, so a slow early answer cannot win.
+        if (alive && mine === seq && !res.error) setSummary(res as Summary);
+      });
+    };
+    load();
+    window.addEventListener(DESK_CHANGED_EVENT, load);
     return () => {
       alive = false;
+      window.removeEventListener(DESK_CHANGED_EVENT, load);
     };
   }, [enabled]);
   return summary;

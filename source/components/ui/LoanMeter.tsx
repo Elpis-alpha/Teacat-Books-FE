@@ -91,7 +91,12 @@ export function LoanMeter({
       {labelPosition === "top" && label}
       <div
         aria-hidden
-        className="flex h-1.5 min-w-0 flex-1 gap-[2px] overflow-hidden rounded-full"
+        // flex-1 only in a row: in the column layout it would set flex-basis 0
+        // on the main (vertical) axis and collapse the bar to zero height.
+        className={cn(
+          "flex h-1.5 min-w-0 shrink-0 gap-[2px] overflow-hidden rounded-full",
+          labelPosition === "top" ? "w-full" : "flex-1",
+        )}
       >
         {Array.from({ length: total }, (_, i) => {
           const isElapsed = i < elapsed;

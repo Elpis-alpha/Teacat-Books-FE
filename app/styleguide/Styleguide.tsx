@@ -55,6 +55,7 @@ import {
   OtpInput,
   PageHeader,
   Pagination,
+  WordDiff,
   PasswordInput,
   Popover,
   PopoverContent,
@@ -316,7 +317,8 @@ function StyleguideBody() {
       {/* Cards */}
       <Section id="cards" title="Book cards" spacing="compact">
         <div className="grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
-          {(books.length ? books.slice(0, 5) : [SAMPLE]).map((b, i) => (
+          {/* The last card is unrated with a one-line title: captions still line up. */}
+          {[...(books.length ? books.slice(0, 4) : [SAMPLE]), { ...SAMPLE, _id: "unrated", title: "Moss", numberOfReviews: 0, averageRating: 0 }].map((b, i) => (
             <BookCard
               key={b._id}
               book={b}
@@ -422,6 +424,7 @@ function SlipDemo() {
             <LoanSlip
               key={k}
               stampOnMount={k > 0}
+              stampDelay={200}
               copyNumber={7}
               totalCopies={12}
               bookTitle="The Lantern Keeper of Hollow Street"
@@ -585,6 +588,15 @@ function FormsDemo() {
               ]}
             />
           </Field>
+          <Field label="Uncontrolled (label rendered on the server)">
+            <Select
+              defaultValue="price:asc"
+              options={[
+                { value: "createdAt:desc", label: "Newest" },
+                { value: "price:asc", label: "Price, low to high" },
+              ]}
+            />
+          </Field>
         </div>
       </Panel>
       <Panel>
@@ -652,6 +664,7 @@ function OverlaysDemo() {
   const [big, setBig] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [sheet, setSheet] = useState<null | "left" | "right" | "bottom">(null);
+  const [plain, setPlain] = useState(false);
   const confirm = useConfirm();
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -722,6 +735,23 @@ function OverlaysDemo() {
           </div>
         </div>
       </Sheet>
+      <Button variant="secondary" onClick={() => setPlain((v) => !v)} data-testid="open-plain-sheet">
+        Sheet, non-modal
+      </Button>
+      <Sheet
+        open={plain}
+        onOpenChange={setPlain}
+        modal={false}
+        side="right"
+        width="min(88vw, 340px)"
+        title="Reading settings"
+        description="Non-modal, no scrim: the page stays usable behind it."
+      >
+        <p className="text-sm text-ink-2">
+          Use <code>modal=&#123;false&#125;</code> for live previews, <code>scrim=&#123;false&#125;</code> for a modal sheet
+          without dimming, and <code>container</code> to portal into a themed root.
+        </p>
+      </Sheet>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <IconButton variant="secondary" label="More actions" icon={<DotsThreeIcon weight="bold" />} />
@@ -778,6 +808,8 @@ function NavDemo() {
         <div className="flex flex-col gap-4">
           <Pagination page={page} pageCount={12} onPageChange={setPage} />
           <Pagination page={0} pageCount={3} onPageChange={() => {}} />
+          <p className="text-xs text-ink-3">Synced to ?sg-page with history entries (syncMode=&quot;push&quot;): Back steps through pages.</p>
+          <Pagination page={page} pageCount={12} onPageChange={setPage} syncParam="sg-page" syncMode="push" aria-label="Synced pagination" />
         </div>
       </Panel>
       <Panel>
@@ -860,6 +892,20 @@ function DisplayDemo() {
           <DataList layout="grid" items={[{ label: "Books", value: "5" }, { label: "Copies out", value: "11" }, { label: "Average rating", value: "4.4" }]} />
         </Panel>
         <Diff kind="tags" before={[{ title: "Fantasy", slug: "fantasy" }, { title: "Drama", slug: "drama" }]} after={[{ title: "Fantasy", slug: "fantasy" }, { title: "Mystery", slug: "mystery" }]} />
+        <Diff
+          kind="text"
+          words
+          prose
+          before="A lamplighter keeps the last lantern on Hollow Street burning through the long winter."
+          after="A young lamplighter keeps the last lantern on Hollow Street burning through one long winter."
+        />
+        <Panel>
+          <WordDiff
+            layout="columns"
+            before="The Lantern Keeper"
+            after="The Lantern Keeper of Hollow Street"
+          />
+        </Panel>
         <p className="text-sm text-ink-2">
           Countdown: <Countdown to={new Date(Date.now() + 3 * DAY + 3 * 3600_000)} format={({ distance }) => `You can borrow again in ${distance}`} />
         </p>

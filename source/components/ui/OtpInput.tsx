@@ -1,5 +1,5 @@
 "use client";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/source/lib/cn";
 import { useFieldControl } from "./Field";
 
@@ -19,8 +19,10 @@ export type OtpInputProps = {
 };
 
 /**
- * Six boxes for a sign-in or reset code. Paste fills all boxes, typing
- * advances, Backspace goes back, arrows move.
+ * Six boxes for a sign-in or reset code, driven by ONE real input laid over
+ * them, so fast typing, paste, autofill (`one-time-code`), Backspace and mobile
+ * keyboards all behave like a normal text field. Focus returns to the input
+ * when it is re-enabled (e.g. after a failed attempt).
  *
  *   <Field label="Sign-in code" hint="We sent it to ada@example.com">
  *     <OtpInput value={code} onChange={setCode} onComplete={submit} autoFocus />
@@ -39,96 +41,66 @@ export function OtpInput({
   ...aria
 }: OtpInputProps) {
   const field = useFieldControl({ id, disabled, invalid });
-  const refs = useRef<(HTMLInputElement | null)[]>([]);
-  const chars = Array.from({ length }, (_, i) => value[i] ?? "");
-
-  const set = (next: string) => {
-    const clean = next.replace(/\D/g, "").slice(0, length);
-    onChange(clean);
-    if (clean.length === length) onComplete?.(clean);
-  };
-
-  const focus = (i: number) => {
-    const el = refs.current[Math.max(0, Math.min(length - 1, i))];
-    el?.focus();
-    el?.select();
-  };
+  const ref = useRef<HTMLInputElement>(null);
+  const [focused, setFocused] = useState(false);
+  const wasDisabled = useRef(false);
+  useEffect(() => {
+    if (wasDisabled.current && !disabled) ref.current?.focus();
+    wasDisabled.current = !!disabled;
+  }, [disabled]);
+  const active = Math.min(value.length, length - 1);
+  const isInvalid = !!field["aria-invalid"];
+  const isDisabled = !!field.disabled;
 
   return (
-    <div
-      role="group"
-      aria-label={aria["aria-label"]}
-      aria-describedby={field["aria-describedby"]}
-      className={cn("flex gap-2 sm:gap-2.5", className)}
-    >
-      {chars.map((c, i) => (
-        <input
-          key={i}
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
-          id={i === 0 ? field.id : undefined}
-          aria-label={i === 0 ? undefined : `Digit ${i + 1} of ${length}`}
-          inputMode="numeric"
-          autoComplete={i === 0 ? "one-time-code" : "off"}
-          pattern="\d*"
-          maxLength={length}
-          autoFocus={autoFocus && i === 0}
-          disabled={field.disabled}
-          aria-invalid={field["aria-invalid"]}
-          value={c}
-          onFocus={(e) => {
-            // Boxes fill left to right: jump to the first empty one.
-            if (i > value.length) focus(value.length);
-            else e.target.select();
-          }}
-          onChange={(e) => {
-            const typed = e.target.value.replace(/\D/g, "");
-            if (!typed) return;
-            if (typed.length > 1) {
-              // Paste or autofill into one box.
-              set(value.slice(0, i) + typed);
-              focus(i + typed.length);
-              return;
-            }
-            const arr = chars.slice();
-            arr[i] = typed;
-            set(arr.join("").slice(0, length));
-            if (i < length - 1) focus(i + 1);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Backspace") {
-              e.preventDefault();
-              if (chars[i]) {
-                onChange(value.slice(0, i) + value.slice(i + 1));
-              } else if (i > 0) {
-                onChange(value.slice(0, i - 1) + value.slice(i));
-                focus(i - 1);
-              }
-            } else if (e.key === "ArrowLeft") {
-              e.preventDefault();
-              focus(i - 1);
-            } else if (e.key === "ArrowRight") {
-              e.preventDefault();
-              focus(i + 1);
-            }
-          }}
-          onPaste={(e) => {
-            e.preventDefault();
-            const text = e.clipboardData.getData("text").replace(/\D/g, "");
-            if (!text) return;
-            set(text);
-            focus(Math.min(text.length, length - 1));
-          }}
-          className={cn(
-            "h-13 w-11 min-w-0 rounded-control border border-line bg-card text-center font-sans text-h3 tabular-nums text-ink sm:h-14 sm:w-12",
-            "transition-[border-color,box-shadow] duration-(--dur-1) ease-out",
-            "hover:border-line-strong focus-visible:border-leaf focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-leaf/25",
-            "aria-invalid:border-stamp disabled:cursor-not-allowed disabled:bg-paper-sunk disabled:text-ink-3",
-            c && "border-line-strong",
-          )}
-        />
-      ))}
+    <div className={cn("relative w-fit", className)}>
+      <div aria-hidden className="flex gap-2 sm:gap-2.5">
+        {Array.from({ length }, (_, i) => {
+          const isActive = focused && i === active && !isDisabled;
+          return (
+            <div
+              key={i}
+              className={cn(
+                "flex h-13 w-11 items-center justify-center rounded-control border border-line bg-card font-sans text-h3 tabular-nums text-ink sm:h-14 sm:w-12",
+                "transition-[border-color,box-shadow] duration-(--dur-1) ease-out",
+                value[i] && "border-line-strong",
+                isActive && "border-leaf ring-3 ring-leaf/25",
+                isInvalid && "border-stamp",
+                isDisabled && "bg-paper-sunk text-ink-3",
+              )}
+            >
+              {value[i] ?? ""}
+              {isActive && !value[i] && <span className="h-6 w-px animate-pulse bg-leaf motion-reduce:animate-none" />}
+            </div>
+          );
+        })}
+      </div>
+      <input
+        ref={ref}
+        id={field.id}
+        aria-label={aria["aria-label"]}
+        aria-describedby={field["aria-describedby"]}
+        aria-invalid={field["aria-invalid"]}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="\d*"
+        autoFocus={autoFocus}
+        disabled={isDisabled}
+        value={value}
+        onFocus={() => {
+          setFocused(true);
+          const el = ref.current;
+          if (el) requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length));
+        }}
+        onBlur={() => setFocused(false)}
+        // No maxLength: a pasted "123 456" must be cleaned before it is cut.
+        onChange={(e) => {
+          const clean = e.target.value.replace(/\D/g, "").slice(0, length);
+          onChange(clean);
+          if (clean.length === length) onComplete?.(clean);
+        }}
+        className="absolute inset-0 size-full cursor-text bg-transparent text-transparent caret-transparent outline-none selection:bg-transparent disabled:cursor-not-allowed"
+      />
     </div>
   );
 }

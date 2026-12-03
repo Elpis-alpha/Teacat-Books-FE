@@ -9,10 +9,15 @@ export type PaginationProps = {
   pageCount: number;
   onPageChange: (page: number) => void;
   /**
-   * Mirror the page in the URL as `?<param>=<n>` (1-based) with
+   * Mirror the page in the URL as `?<param>=<n>` (1-based), by default with
    * `router.replace`. Read it back with `pageFromSearch()`.
    */
   syncParam?: string;
+  /**
+   * How `syncParam` writes the URL: "replace" (default) or "push", which adds a
+   * history entry per page so Back steps through pages.
+   */
+  syncMode?: "replace" | "push";
   /** Disable while loading. */
   disabled?: boolean;
   /** Pages shown on each side of the current one. Default 1. */
@@ -53,6 +58,7 @@ export function Pagination({
   pageCount,
   onPageChange,
   syncParam,
+  syncMode = "replace",
   disabled,
   siblings = 1,
   scrollTarget,
@@ -71,7 +77,9 @@ export function Pagination({
       if (p === 0) sp.delete(syncParam);
       else sp.set(syncParam, String(p + 1));
       const qs = sp.toString();
-      router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
+      const url = `${pathname}${qs ? `?${qs}` : ""}`;
+      if (syncMode === "push") router.push(url, { scroll: false });
+      else router.replace(url, { scroll: false });
     }
     const el = scrollTarget?.current;
     if (el) {

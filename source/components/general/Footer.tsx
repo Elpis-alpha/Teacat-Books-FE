@@ -2,14 +2,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUser } from "@/source/lib/auth";
-
-const HIDDEN = ["/read", "/signin", "/forgot-password"];
+import { chromeFor } from "@/source/lib/chrome";
 
 /** Site footer (hidden on the reader and the sign-in pages). */
 const Footer = () => {
   const path = usePathname() || "/";
   const { isAuthor } = useUser();
-  if (HIDDEN.some((p) => path.startsWith(p))) return null;
+  if (chromeFor(path) !== "full") return null;
 
   const year = new Date().getFullYear();
   const columns = [

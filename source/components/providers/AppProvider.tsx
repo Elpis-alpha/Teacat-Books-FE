@@ -27,9 +27,20 @@ function ViewTransitionSync() {
   return null;
 }
 
+/**
+ * The store as the server rendered it (nothing has been dispatched yet when this
+ * module loads). react-redux uses it as the `useSyncExternalStore` server
+ * snapshot, so a subtree that hydrates late (a page behind a Suspense/loading
+ * boundary) still hydrates against this state even if the session restore has
+ * already updated the store, then re-renders with the live state. Without it,
+ * signed-in or signed-out UI hydrates against the "loading" HTML and React
+ * throws a hydration mismatch.
+ */
+const serverState = store.getState();
+
 const AppProvider = ({ children }: { children: ReactNode }) => {
   return (
-    <Provider store={store}>
+    <Provider store={store} serverState={serverState}>
       <ThemeProvider>
         <MotionConfig reducedMotion="user">
           <TooltipProvider>

@@ -54,6 +54,7 @@ export * from "./Price";
 export * from "./Callout";
 export * from "./DataList";
 export * from "./Diff";
+export * from "./WordDiff";
 export * from "./Countdown";
 export * from "./Spinner";
 export * from "./Skeleton";

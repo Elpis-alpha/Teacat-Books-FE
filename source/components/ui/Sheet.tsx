@@ -22,6 +22,23 @@ export type SheetProps = {
   /** Width for side sheets (CSS length). Default "min(88vw, 400px)". */
   width?: string;
   onExitComplete?: () => void;
+  /**
+   * Modal (default true): traps focus, blocks the page, closes on outside click.
+   * Non-modal: the page stays interactive (e.g. live-preview settings) and
+   * there is never a scrim.
+   */
+  modal?: boolean;
+  /** Draw the dimming scrim behind a modal sheet. Default true. */
+  scrim?: boolean;
+  /**
+   * Portal target, e.g. a themed root so the panel inherits its tokens.
+   * Default document.body.
+   */
+  container?: HTMLElement | null;
+  /** Radix content hooks: keep focus where you want it, or ignore some outside clicks. */
+  onOpenAutoFocus?: (e: Event) => void;
+  onCloseAutoFocus?: (e: Event) => void;
+  onInteractOutside?: (e: CustomEvent<{ originalEvent: PointerEvent | FocusEvent }>) => void;
   className?: string;
   bodyClassName?: string;
 };
@@ -47,6 +64,12 @@ export function Sheet({
   footer,
   width = "min(88vw, 400px)",
   onExitComplete,
+  modal = true,
+  scrim = true,
+  container,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
+  onInteractOutside,
   className,
   bodyClassName,
 }: SheetProps) {
@@ -68,15 +91,23 @@ export function Sheet({
   };
 
   return (
-    <RD.Root open={open} onOpenChange={setOpen}>
+    <RD.Root open={open} onOpenChange={setOpen} modal={modal}>
       {trigger && <RD.Trigger asChild>{trigger}</RD.Trigger>}
       <AnimatePresence onExitComplete={onExitComplete}>
         {open && (
-          <RD.Portal forceMount key="sheet">
-            <RD.Overlay forceMount asChild>
-              <motion.div className="fixed inset-0 z-[60] bg-scrim" {...variants.backdrop} />
-            </RD.Overlay>
-            <RD.Content forceMount asChild>
+          <RD.Portal forceMount key="sheet" container={container ?? undefined}>
+            {modal && scrim && (
+              <RD.Overlay forceMount asChild>
+                <motion.div className="fixed inset-0 z-[60] bg-scrim" {...variants.backdrop} />
+              </RD.Overlay>
+            )}
+            <RD.Content
+              forceMount
+              asChild
+              onOpenAutoFocus={onOpenAutoFocus}
+              onCloseAutoFocus={onCloseAutoFocus}
+              onInteractOutside={onInteractOutside}
+            >
               <motion.div
                 {...variants.panel}
                 drag={bottom ? "y" : false}

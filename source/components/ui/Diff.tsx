@@ -1,12 +1,20 @@
 import { ArrowRightIcon, FileIcon } from "@phosphor-icons/react/dist/ssr";
 import { cn } from "@/source/lib/cn";
 import { cloudinaryUrl } from "@/source/lib/image";
+import { DiffText, diffWords } from "./WordDiff";
 
 type DiffBase = { className?: string; beforeLabel?: string; afterLabel?: string };
 
 export type DiffProps = DiffBase &
   (
-    | { kind: "text"; before?: string | null; after?: string | null; prose?: boolean }
+    | {
+        kind: "text";
+        before?: string | null;
+        after?: string | null;
+        prose?: boolean;
+        /** Highlight changed words (see `WordDiff`). Default false: plain text. */
+        words?: boolean;
+      }
     | { kind: "image"; before?: string | null; after?: string | null; aspect?: string }
     | { kind: "tags"; before?: { title: string; slug: string }[]; after?: { title: string; slug: string }[] }
     | { kind: "file"; before?: { name: string; href?: string } | null; after?: { name: string; href?: string } | null }
@@ -40,8 +48,21 @@ export function Diff(props: DiffProps) {
 
   if (props.kind === "text") {
     const cls = cn("whitespace-pre-wrap text-sm text-ink", props.prose && "font-reading text-read");
-    before = props.before ? <p className={cn(cls, "text-ink-2")}>{props.before}</p> : <p className="text-sm text-ink-3">Empty</p>;
-    after = props.after ? <p className={cls}>{props.after}</p> : <p className="text-sm text-ink-3">Empty</p>;
+    const d = props.words && props.before && props.after ? diffWords(props.before, props.after) : null;
+    before = !props.before ? (
+      <p className="text-sm text-ink-3">Empty</p>
+    ) : d ? (
+      <DiffText segments={d.before} side="before" prose={props.prose} />
+    ) : (
+      <p className={cn(cls, "text-ink-2")}>{props.before}</p>
+    );
+    after = !props.after ? (
+      <p className="text-sm text-ink-3">Empty</p>
+    ) : d ? (
+      <DiffText segments={d.after} side="after" prose={props.prose} />
+    ) : (
+      <p className={cls}>{props.after}</p>
+    );
   } else if (props.kind === "image") {
     const img = (src?: string | null) =>
       src ? (
