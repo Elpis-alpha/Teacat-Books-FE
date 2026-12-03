@@ -1,26 +1,16 @@
 "use client";
-import { useAppSelector } from "@/source/store/hooks";
-import ClientRender from "../reusable/ClientRender";
-import { ErrorPage, LoadingPage } from "../reusable/SimplePages";
+import { GateState } from "@/source/components/ui/GateState";
+import { useUser } from "@/source/lib/auth";
+import { renderSkeleton, type GateSkeleton } from "./UserProvider";
 
-type AuthorProviderProps = {
-  children: React.ReactNode;
-};
-const AuthorProvider = ({ children }: AuthorProviderProps) => {
-  const { data: userData } = useAppSelector((state) => state.user);
+type AuthorProviderProps = { children: React.ReactNode; skeleton?: GateSkeleton };
 
-  return (
-    <ClientRender initial={<LoadingPage message="Authenticating" />}>
-      {userData?.author?.status === "approved" ? (
-        <>{children}</>
-      ) : (
-        <ErrorPage
-          message="Authors only"
-          returnLink="/profile"
-          returnText="Go to Profile"
-        />
-      )}
-    </ClientRender>
-  );
+/** Children only for approved authors. Safe on its own: it also handles loading and signed-out. */
+const AuthorProvider = ({ children, skeleton = "page" }: AuthorProviderProps) => {
+  const { status, isAuthor } = useUser();
+  if (status === "loading") return <>{renderSkeleton(skeleton)}</>;
+  if (status === "signed-out") return <GateState kind="signed-out" />;
+  if (!isAuthor) return <GateState kind="not-author" />;
+  return <>{children}</>;
 };
 export default AuthorProvider;

@@ -1,26 +1,54 @@
 "use client";
-import store from "@/source/store/store";
+import { MotionConfig } from "motion/react";
 import NextTopLoader from "nextjs-toploader";
-import { ReactNode } from "react";
-import { Toaster } from "react-hot-toast";
+import { usePathname } from "next/navigation";
+import { ReactNode, useEffect } from "react";
 import { Provider } from "react-redux";
-import FetchAppData from "../general/FetchAppData";
-import ModalsContainer from "../modals/ModalsContainer";
-import NavBar from "../general/NavBar";
-import Footer from "../general/Footer";
-import CookieConsent from "../general/CookieConsent";
+import { CommandSearch } from "@/source/components/general/CommandSearch";
+import { CookieNotice } from "@/source/components/general/CookieNotice";
+import FetchAppData from "@/source/components/general/FetchAppData";
+import Footer from "@/source/components/general/Footer";
+import { MobileTabBar } from "@/source/components/general/MobileTabBar";
+import { TopBar } from "@/source/components/general/TopBar";
+import ModalsContainer from "@/source/components/modals/ModalsContainer";
+import { ConfirmProvider } from "@/source/components/ui/ConfirmDialog";
+import { Toaster } from "@/source/components/ui/Toaster";
+import { TooltipProvider } from "@/source/components/ui/Tooltip";
+import { ThemeProvider } from "@/source/lib/theme";
+import { notifyRouteRendered } from "@/source/lib/viewTransition";
+import store from "@/source/store/store";
+
+/** Resolves a pending cover-morph view transition once the new route rendered. */
+function ViewTransitionSync() {
+  const pathname = usePathname();
+  useEffect(() => {
+    notifyRouteRendered(pathname);
+  }, [pathname]);
+  return null;
+}
 
 const AppProvider = ({ children }: { children: ReactNode }) => {
   return (
     <Provider store={store}>
-      <NextTopLoader color="#ffffff" />
-      <NavBar />
-      {children}
-      <Footer />
-      <ModalsContainer />
-      <CookieConsent />
-      <Toaster position="top-center" />
-      <FetchAppData />
+      <ThemeProvider>
+        <MotionConfig reducedMotion="user">
+          <TooltipProvider>
+            <ConfirmProvider>
+              <NextTopLoader color="var(--leaf)" height={2} showSpinner={false} shadow={false} zIndex={1600} />
+              <TopBar />
+              {children}
+              <Footer />
+              <MobileTabBar />
+              <ModalsContainer />
+              <CookieNotice />
+              <CommandSearch />
+              <Toaster />
+              <FetchAppData />
+              <ViewTransitionSync />
+            </ConfirmProvider>
+          </TooltipProvider>
+        </MotionConfig>
+      </ThemeProvider>
     </Provider>
   );
 };

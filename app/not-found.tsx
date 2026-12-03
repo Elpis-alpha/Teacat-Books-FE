@@ -1,26 +1,36 @@
-"use client";
-import { NormalPage } from "@/source/components/reusable/SimplePages";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { Button } from "@/source/components/ui/Button";
+import { EmptyState } from "@/source/components/ui/EmptyState";
+import { EmptyShelf } from "@/source/components/ui/illustrations";
+import { PageShell } from "@/source/components/ui/PageShell";
+
+export const metadata: Metadata = {
+  title: "Not on the shelf",
+  robots: { index: false },
+};
 
 export default function NotFound() {
   return (
-    <NormalPage usePhysicalNavBar includePadding className="text-center">
-      <p className="text-3xl sm:text-4xl font-bold font-proxima">Lost in the pages?</p>
-      <p className="text-lg font-normal font-proxima pt-1">
-        This link seems to be missing.
-      </p>
-      <p className="text-center pt-2 flex gap-2 justify-center">
-        <Link href="/" className="hover:underline text-blue-300">
-          home
-        </Link>
-        |
-        <button
-          onClick={() => window.history.back()}
-          className="hover:underline cursor-pointer text-blue-300"
-        >
-          back
-        </button>
-      </p>
-    </NormalPage>
+    <PageShell className="justify-center">
+      <EmptyState
+        as="h1"
+        size="page"
+        centered
+        illustration={<EmptyShelf />}
+        title="This page is not on the shelf."
+        description="The link may be old, or the book may have been withdrawn."
+        action={
+          <Button asChild size="lg">
+            <Link href="/books">Browse the catalogue</Link>
+          </Button>
+        }
+        secondaryAction={
+          <Button asChild size="lg" variant="secondary">
+            <Link href="/">Go home</Link>
+          </Button>
+        }
+      />
+    </PageShell>
   );
 }

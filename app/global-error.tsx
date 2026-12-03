@@ -1,48 +1,48 @@
 "use client";
-import { NormalPage } from "@/source/components/reusable/SimplePages";
+/**
+ * Last-resort boundary: replaces the root layout, so it is self-contained
+ * (own <html>, global CSS, no providers, system fonts as fallback).
+ */
+import Link from "next/link";
 import { useEffect } from "react";
+import { EmptyShelf } from "@/source/components/ui/illustrations";
+import { themeScript } from "@/source/lib/theme";
+import "./styles/globals.css";
 
-export default function Error({
-  error,
-  reset,
-}: {
-  error: Error;
-  reset: () => void;
-}) {
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
-    // Log the error to an error reporting service
     console.error(error);
   }, [error]);
 
   return (
-    <html>
+    <html lang="en" suppressHydrationWarning>
       <head>
-        <meta name="theme-color" content="#161A26"></meta>
+        <title>Something went wrong | Teacat Books</title>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <NormalPage usePhysicalNavBar includePadding className="text-center">
-          <p className="text-3xl sm:text-4xl font-bold font-proxima">
-            We hit a huge bump in the road!
+        <main id="main" className="container-page flex flex-1 flex-col items-center justify-center gap-5 py-24 text-center">
+          <EmptyShelf className="h-auto w-44 text-ink-3" />
+          <h1 className="font-display text-h2 text-ink">Something went wrong on our side.</h1>
+          <p className="measure text-body text-ink-2">
+            The library could not be shown. Trying again usually helps.
           </p>
-          <p className="text-lg font-normal font-proxima pt-1">
-            Our team is looking into it.
-          </p>
-          <p className="text-center pt-2 flex gap-2 justify-center">
+          <div className="flex flex-wrap justify-center gap-3 pt-1">
             <button
+              type="button"
               onClick={() => reset()}
-              className="hover:underline cursor-pointer text-blue-300"
+              className="inline-flex h-12 items-center rounded-control bg-leaf px-6 font-semibold text-on-leaf hover:bg-leaf-hover"
             >
-              reload
+              Try again
             </button>
-            |
-            <button
-              onClick={() => window?.location?.reload?.()}
-              className="hover:underline cursor-pointer text-blue-300"
+            <Link
+              href="/"
+              className="inline-flex h-12 items-center rounded-control border border-line bg-card px-6 font-semibold text-ink hover:border-line-strong"
             >
-              refresh
-            </button>
-          </p>
-        </NormalPage>
+              Go home
+            </Link>
+          </div>
+        </main>
       </body>
     </html>
   );

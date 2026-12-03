@@ -1,57 +1,59 @@
 "use client";
-
+/**
+ * Compatibility layer for old screens. New code uses `PageShell`,
+ * `PageSkeleton`, `EmptyState` and `ErrorState` from `@/source/components/ui`.
+ */
 import Link from "next/link";
-import { ClipLoader } from "react-spinners";
-import { NavBarPlaceholder } from "../general/NavBar";
+import { Button } from "@/source/components/ui/Button";
+import { PageSkeleton } from "@/source/components/ui/PageShell";
+import { cn } from "@/source/lib/cn";
 
 export const NormalPage = ({
   children,
   className,
   includePadding,
-  usePhysicalNavBar,
   useStart,
 }: {
   children: React.ReactNode | string | number;
   className?: string;
   includePadding?: boolean;
+  /** Ignored: the top bar is sticky, no spacer is needed. */
   usePhysicalNavBar?: boolean;
   useStart?: boolean;
 }) => {
   return (
-    <>
-      {usePhysicalNavBar && <NavBarPlaceholder />}
-      <main
-        className={
-          "flex-1 flex flex-col w-full mx-auto z-10 text-white " +
-          (includePadding ? "p-6 " : " ") +
-          (useStart
-            ? "items-start justify-start "
-            : "items-center justify-center ") +
-          (className || "")
-        }
-      >
-        {children}
-      </main>
-    </>
+    <main
+      id="main"
+      tabIndex={-1}
+      className={cn(
+        "flex w-full flex-1 flex-col focus:outline-none",
+        includePadding && "p-6",
+        useStart ? "items-start justify-start" : "items-center justify-center",
+        className,
+      )}
+    >
+      {children}
+    </main>
   );
 };
 
+/** Page-shaped skeleton. `message` is announced to screen readers only. */
 export const LoadingPage = ({
   message,
-  onlyMessage,
-  size = 50,
 }: {
   message?: string;
   size?: number;
   onlyMessage?: boolean;
 }) => {
   return (
-    <NormalPage usePhysicalNavBar includePadding>
-      {!onlyMessage && <ClipLoader color="#fff" size={size} />}
+    <>
       {message && (
-        <h1 className="text-lg text-center font-normal pt-4">{message}</h1>
+        <p className="sr-only" role="status">
+          {message}
+        </p>
       )}
-    </NormalPage>
+      <PageSkeleton />
+    </>
   );
 };
 
@@ -69,25 +71,21 @@ export const ErrorPage = ({
   returnContent?: React.ReactNode | string | number;
 }) => {
   return (
-    <NormalPage usePhysicalNavBar includePadding>
-      <h1 className="font-bold font-proxima text-2xl text-center">{message}</h1>
-      {returnLink && returnLink && (
-        <Link
-          href={returnLink}
-          className="text-lg text-highlight hover:underline text-center"
-        >
-          {returnText}
-        </Link>
-      )}
-      {returnClick && (
-        <button
-          onClick={returnClick}
-          className="text-lg text-highlight hover:underline text-center"
-        >
-          {returnText}
-        </button>
-      )}
-      {returnContent || <></>}
+    <NormalPage includePadding useStart className="container-page gap-5 py-16 md:py-24">
+      <h1 className="font-display text-h2 text-ink">{message}</h1>
+      <div className="flex flex-wrap gap-3">
+        {returnLink && (
+          <Button asChild variant="secondary">
+            <Link href={returnLink}>{returnText ?? "Go back"}</Link>
+          </Button>
+        )}
+        {returnClick && (
+          <Button variant="secondary" onClick={returnClick}>
+            {returnText ?? "Try again"}
+          </Button>
+        )}
+      </div>
+      {returnContent || null}
     </NormalPage>
   );
 };

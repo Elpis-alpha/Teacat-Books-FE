@@ -1,26 +1,16 @@
 "use client";
-import { useAppSelector } from "@/source/store/hooks";
-import ClientRender from "../reusable/ClientRender";
-import { ErrorPage, LoadingPage } from "../reusable/SimplePages";
+import { GateState } from "@/source/components/ui/GateState";
+import { useUser } from "@/source/lib/auth";
+import { renderSkeleton, type GateSkeleton } from "./UserProvider";
 
-type AdminProviderProps = {
-  children: React.ReactNode;
-};
-const AdminProvider = ({ children }: AdminProviderProps) => {
-  const { data: userData } = useAppSelector((state) => state.user);
+type AdminProviderProps = { children: React.ReactNode; skeleton?: GateSkeleton };
 
-  return (
-    <ClientRender initial={<LoadingPage message="Authenticating" />}>
-      {userData?.isAdmin === true ? (
-        <>{children}</>
-      ) : (
-        <ErrorPage
-          message="Admins only"
-          returnLink="/profile"
-          returnText="Go to Profile"
-        />
-      )}
-    </ClientRender>
-  );
+/** Children only for admins. Safe on its own: it also handles loading and signed-out. */
+const AdminProvider = ({ children, skeleton = "page" }: AdminProviderProps) => {
+  const { status, isAdmin } = useUser();
+  if (status === "loading") return <>{renderSkeleton(skeleton)}</>;
+  if (status === "signed-out") return <GateState kind="signed-out" />;
+  if (!isAdmin) return <GateState kind="not-admin" />;
+  return <>{children}</>;
 };
 export default AdminProvider;
