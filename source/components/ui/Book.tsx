@@ -26,6 +26,12 @@ export type BookProps = {
   /** Make the book a link (its accessible name is the title). */
   href?: string;
   /**
+   * Text alternative for the cover. Default "Cover of {title}". Pass "" when
+   * the cover is purely decorative. Ignored with `href`: the link is named by
+   * the title, so the image inside it stays silent.
+   */
+  alt?: string;
+  /**
    * view-transition-name for the cover morph, e.g. `book-<id>`. On the book
    * page use `vtMode="static"` (default). In lists, `BookCard` uses
    * "on-navigate" so the name is applied only to the clicked cover.
@@ -61,6 +67,7 @@ export function Book({
   fluid = false,
   tilt,
   href,
+  alt,
   vtName,
   vtMode = "static",
   priority = false,
@@ -84,6 +91,9 @@ export function Book({
   }, [src]);
 
   const showTypeset = !src || status === "error";
+  // Inside a link the link's own name (the title) already says it; repeating
+  // "Cover of …" there would make screen readers announce the title twice.
+  const label = href ? "" : (alt ?? `Cover of ${title}`);
   const imgSrc = src ? cloudinaryUrl(src, { w }) : "";
 
   const body = (
@@ -99,7 +109,11 @@ export function Book({
     >
       <div className="book__face">
         {showTypeset ? (
-          <div className="book__typeset" data-cover={coverIndex(title)} aria-hidden>
+          <div
+            className="book__typeset"
+            data-cover={coverIndex(title)}
+            {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
+          >
             <span className="book__typeset-title">{title}</span>
             {author && <span className="book__typeset-author">{author}</span>}
           </div>
@@ -112,7 +126,7 @@ export function Book({
             sizes={fluid ? undefined : `${w}px`}
             width={w}
             height={Math.round(w * 1.5)}
-            alt=""
+            alt={label}
             loading={priority ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : undefined}
             decoding="async"
@@ -161,12 +175,7 @@ export function Book({
     );
   }
   return (
-    <div
-      className={classes}
-      style={style}
-      role="img"
-      aria-label={author ? `${title} by ${author}` : title}
-    >
+    <div className={classes} style={style}>
       {inner}
     </div>
   );

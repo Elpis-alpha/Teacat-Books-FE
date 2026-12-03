@@ -66,7 +66,8 @@ export default function BookToManage({ book, viewer, open, onToggle, pending, fl
           onClick={onToggle}
           className="flex min-w-0 flex-1 items-center gap-4 px-3 py-3.5 text-left focus-visible:-outline-offset-2 sm:px-4"
         >
-          <Book src={book.mainImage} title={book.title} size="xs" tilt={false} className="shrink-0" />
+          {/* Decorative: the title is the text of this same button. */}
+          <Book src={book.mainImage} title={book.title} alt="" size="xs" tilt={false} className="shrink-0" />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="line-clamp-2 font-semibold text-ink">{book.title}</span>

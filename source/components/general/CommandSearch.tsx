@@ -225,7 +225,8 @@ export function CommandSearch() {
                               onClick={() => go(r)}
                               className={cn(base, "py-2")}
                             >
-                              <Book src={r.book.mainImage} title={r.book.title} author={a?.name} size="xs" className="!w-9" />
+                              {/* Decorative: the option already reads the title right beside it. */}
+                              <Book src={r.book.mainImage} title={r.book.title} author={a?.name} alt="" size="xs" className="!w-9" />
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-body font-semibold text-ink">{r.book.title}</span>
                                 <span className="block truncate text-sm text-ink-2">

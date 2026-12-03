@@ -53,7 +53,7 @@ export function Enlargeable({ src, kind, title, alt }: { src?: string | null; ki
         )}
       >
         {kind === "main" ? (
-          <Book src={src} title={alt} size="md" tilt={false} />
+          <Book src={src} title={alt} alt={alt} size="md" tilt={false} />
         ) : (
           <img
             src={cloudinaryUrl(src, { w: 720, ar: "16:9" })}
@@ -71,7 +71,7 @@ export function Enlargeable({ src, kind, title, alt }: { src?: string | null; ki
       </button>
       <Dialog open={open} onOpenChange={setOpen} title={title} size={kind === "main" ? "sm" : "lg"} bodyClassName="flex justify-center pb-6">
         {kind === "main" ? (
-          <Book src={src} title={alt} size="xl" tilt={false} />
+          <Book src={src} title={alt} alt={alt} size="xl" tilt={false} />
         ) : (
           <img src={cloudinaryUrl(src, { w: 1600, ar: "16:9" })} alt={alt} className="aspect-video w-full rounded-[8px] bg-paper-sunk object-cover" />
         )}

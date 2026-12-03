@@ -149,7 +149,8 @@ export function YourDesk() {
                           data-book-hover
                           className="group -mx-3 flex items-center gap-4 rounded-control px-3 py-2.5 transition-colors duration-(--dur-1) hover:bg-ink/[.04]"
                         >
-                          <Book src={s.book.mainImage} title={s.book.title} size="xs" />
+                          {/* Decorative: the title is the text of this same link. */}
+                          <Book src={s.book.mainImage} title={s.book.title} alt="" size="xs" />
                           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                             <span className="truncate text-sm font-semibold text-ink group-hover:text-leaf">
                               {s.book.title}

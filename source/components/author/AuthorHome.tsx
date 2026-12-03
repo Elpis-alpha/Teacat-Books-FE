@@ -154,7 +154,8 @@ export default function AuthorHome() {
                 {latest.books.map((b) => (
                   <li key={b._id}>
                     <Link href={`/book/${b._id}`} className="flex items-start gap-4 rounded-control focus-visible:outline-offset-4">
-                      <Book src={b.mainImage} title={b.title} size="xs" tilt={false} />
+                      {/* Decorative: the title is the text of this same link. */}
+                      <Book src={b.mainImage} title={b.title} alt="" size="xs" tilt={false} />
                       <span className="flex min-w-0 flex-col gap-1.5 pt-1">
                         <span className="line-clamp-2 font-semibold text-ink">{b.title}</span>
                         <CopyMarks total={b.totalCopies} available={b.availableCopies} size="sm" />
