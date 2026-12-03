@@ -316,9 +316,8 @@ export default function UploadHome() {
 
           <fieldset disabled={uploading} className="m-0 flex min-w-0 flex-col gap-8 border-0 p-0">
             <Group title="The details">
-              <Field label="Title" error={errors.title} count={{ value: title.length, max: LIMITS.title }}>
+              <Field id={fieldId("title")} label="Title" error={errors.title} count={{ value: title.length, max: LIMITS.title }}>
                 <Input
-                  id={fieldId("title")}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   onBlur={() => touch("title")}
@@ -326,9 +325,8 @@ export default function UploadHome() {
                   autoComplete="off"
                 />
               </Field>
-              <Field label="Description" error={errors.description} count={{ value: description.length, max: LIMITS.description }} hint="Shown on the book page. Readers decide from this.">
+              <Field id={fieldId("description")} label="Description" error={errors.description} count={{ value: description.length, max: LIMITS.description }} hint="Shown on the book page. Readers decide from this.">
                 <Textarea
-                  id={fieldId("description")}
                   rows={5}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -341,9 +339,8 @@ export default function UploadHome() {
             </Group>
 
             <Group title="The files" description="You can replace any of these later by requesting a change.">
-              <Field label="Manuscript" error={errors.epub}>
+              <Field id={fieldId("epub")} label="Manuscript" error={errors.epub}>
                 <FileDrop
-                  id={fieldId("epub")}
                   preview="file"
                   accept=".epub,application/epub+zip"
                   maxSize={50 * MB}
@@ -358,9 +355,8 @@ export default function UploadHome() {
                   description="EPUB file, up to 50 MB"
                 />
               </Field>
-              <Field label="Cover" error={errors.cover} hint="The book as readers see it in the library.">
+              <Field id={fieldId("cover")} label="Cover" error={errors.cover} hint="The book as readers see it in the library.">
                 <FileDrop
-                  id={fieldId("cover")}
                   preview="image"
                   previewAspect="2 / 3"
                   accept={IMAGE_TYPES}
@@ -377,9 +373,8 @@ export default function UploadHome() {
                 />
                 <SoftNote>{coverNote}</SoftNote>
               </Field>
-              <Field label="Banner" error={errors.banner} hint="Wide image across the top of the book page.">
+              <Field id={fieldId("banner")} label="Banner" error={errors.banner} hint="Wide image across the top of the book page.">
                 <FileDrop
-                  id={fieldId("banner")}
                   preview="image"
                   previewAspect="16 / 9"
                   accept={IMAGE_TYPES}
@@ -400,9 +395,8 @@ export default function UploadHome() {
 
             <Group title="Lending and price">
               <div className="grid gap-5 sm:grid-cols-2">
-                <Field label="Copies readers can borrow" error={errors.copies} hint="Each copy can be held by one reader at a time.">
+                <Field id={fieldId("copies")} label="Copies readers can borrow" error={errors.copies} hint="Each copy can be held by one reader at a time.">
                   <NumberInput
-                    id={fieldId("copies")}
                     value={copies}
                     onChange={setCopies}
                     onBlur={() => touch("copies")}
@@ -411,9 +405,8 @@ export default function UploadHome() {
                     placeholder="12"
                   />
                 </Field>
-                <Field label="Price to buy (USD)" error={errors.price} hint="Readers pay this to keep the book.">
+                <Field id={fieldId("price")} label="Price to buy (USD)" error={errors.price} hint="Readers pay this to keep the book.">
                   <NumberInput
-                    id={fieldId("price")}
                     value={price}
                     onChange={setPrice}
                     onBlur={() => touch("price")}
@@ -439,8 +432,8 @@ export default function UploadHome() {
             </Group>
 
             <Group title="Note for the reviewer">
-              <Field label="Note" optional error={errors.note} count={{ value: note.length, max: LIMITS.note }} hint="Anything the reviewer should know about this book.">
-                <Textarea id={fieldId("note")} rows={3} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => touch("note")} />
+              <Field id={fieldId("note")} label="Note" optional error={errors.note} count={{ value: note.length, max: LIMITS.note }} hint="Anything the reviewer should know about this book.">
+                <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => touch("note")} />
               </Field>
             </Group>
           </fieldset>
