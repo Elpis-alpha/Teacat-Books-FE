@@ -5,11 +5,26 @@ export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const EMAIL_ERROR = "Enter an email address like name@example.com.";
 export const OTP_RESEND_SECONDS = 30;
 
-/** Only same-origin paths; never `//host` or `/\host`, never the sign-in pages. */
+/**
+ * A safe same-origin redirect target. Rejects control characters and
+ * backslashes (browsers read "/\t/evil.com" and "/\\evil.com" as other hosts),
+ * then resolves the value with URL parsing and requires the same origin.
+ * Falls back to /my-books, also for the sign-in pages themselves.
+ */
 export function safeNext(next: string | null | undefined) {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/my-books";
-  if (next.startsWith("/signin") || next.startsWith("/forgot-password")) return "/my-books";
-  return next;
+  const fallback = "/my-books";
+  if (!next || /[\x00-\x1f\\]/.test(next)) return fallback;
+  try {
+    const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost";
+    const u = new URL(next, origin);
+    if (u.origin !== origin) return fallback;
+    const path = u.pathname + u.search + u.hash;
+    if (!path.startsWith("/") || path.startsWith("//")) return fallback;
+    if (u.pathname.startsWith("/signin") || u.pathname.startsWith("/forgot-password")) return fallback;
+    return path;
+  } catch {
+    return fallback;
+  }
 }
 
 /** Seconds counting down to 0. `restart()` sets it back. */

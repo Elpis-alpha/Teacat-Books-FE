@@ -36,7 +36,17 @@ function SectionNav() {
       { rootMargin: "-20% 0px -65% 0px" },
     );
     els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
+    // At the very bottom the last section can never reach the top band.
+    const onScroll = () => {
+      if (!lock.current && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+        setActive(SECTIONS[SECTIONS.length - 1].id);
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      io.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
 
   function go(id: string) {

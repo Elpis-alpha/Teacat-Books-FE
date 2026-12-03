@@ -120,9 +120,9 @@ const EditSocials = () => {
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-paper-sunk text-ink [&_svg]:size-5" aria-hidden>
                   {r.icon}
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-[8rem] flex-1">
                   <p className="font-semibold text-ink">{r.name}</p>
-                  <p className="truncate text-sm text-ink-2">
+                  <p className="text-sm text-ink-2 [overflow-wrap:anywhere]">
                     {r.connected ? (
                       <>
                         Connected{r.detail ? " as " : ""}
