@@ -54,6 +54,8 @@ export function Stats({ items, label }: { items: StatItem[]; label: string }) {
         shown.length === 3 ? "md:grid-cols-3" : "md:grid-cols-4",
         "[&>li]:border-line [&>li]:px-5 max-md:[&>li:nth-child(odd)]:border-r max-md:[&>li:nth-child(n+3)]:border-t",
         "max-md:[&>li:nth-child(odd)]:pl-0 md:[&>li:not(:first-child)]:border-l md:[&>li:first-child]:pl-0",
+        // an odd last tile spans the row on mobile instead of leaving a hole
+        "max-md:[&>li:last-child:nth-child(odd)]:col-span-2 max-md:[&>li:last-child:nth-child(odd)]:border-r-0",
       )}
     >
       {shown.map((item) => (
@@ -67,9 +69,9 @@ export function Stats({ items, label }: { items: StatItem[]; label: string }) {
 
 export function StatsSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div aria-busy="true" className="grid grid-cols-2 border-y border-line md:grid-cols-4">
+    <div aria-busy="true" className={cn("grid grid-cols-2 border-y border-line", count === 3 ? "md:grid-cols-3" : "md:grid-cols-4")}>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex flex-col gap-2 px-5 py-4 first:pl-0">
+        <div key={i} className={cn("flex flex-col gap-2 px-5 py-4 first:pl-0", count % 2 === 1 && i === count - 1 && "max-md:col-span-2")}>
           <Skeleton className="h-9 w-14" />
           <Skeleton className="h-4 w-24" />
         </div>

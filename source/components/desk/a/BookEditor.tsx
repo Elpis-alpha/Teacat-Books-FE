@@ -1,7 +1,7 @@
 "use client";
 import { WarningIcon } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   Callout,
@@ -25,13 +25,17 @@ const IMAGE_TYPES = "image/jpeg,image/png,image/webp";
 type Outcome = { tone: "leaf" | "stamp"; text: string; ticket?: number } | null;
 
 /** Runs one or more changes, tracks progress, and keeps the outcome message. */
-function useRunner(viewer: Viewer, book: DeskBook, onApplied: () => void) {
+function useRunner(viewer: Viewer, book: DeskBook, onApplied: () => void, formSig: string) {
   const [busy, setBusy] = useState(false);
+  // After a successful submit the button stays off until the form changes again.
+  const [locked, setLocked] = useState(false);
+  useEffect(() => setLocked(false), [formSig]);
   const [progress, setProgress] = useState<number | null>(null);
   const [stage, setStage] = useState<"creating" | "approving">("creating");
   const [outcome, setOutcome] = useState<Outcome>(null);
 
   const run = async (changes: Change[], note: string): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     setOutcome(null);
     let last: number | undefined;
@@ -53,6 +57,7 @@ function useRunner(viewer: Viewer, book: DeskBook, onApplied: () => void) {
         ? { tone: "leaf", text: `Saved. Ticket #${last} was approved and the change is live.`, ticket: last }
         : { tone: "leaf", text: `Change requested. Ticket #${last}.`, ticket: last },
     );
+    setLocked(true);
     onApplied();
     return true;
   };
@@ -67,7 +72,7 @@ function useRunner(viewer: Viewer, book: DeskBook, onApplied: () => void) {
       : progress !== null
         ? `Uploading… ${Math.round(progress * 100)}%`
         : idle;
-  return { busy, run, outcome, clear: () => setOutcome(null), label };
+  return { busy, locked, run, outcome, clear: () => setOutcome(null), label };
 }
 
 function Result({ outcome, viewer }: { outcome: Outcome; viewer: Viewer }) {
@@ -104,7 +109,7 @@ function DetailsPanel({ book, viewer, onApplied }: PanelProps) {
   const [description, setDescription] = useState(book.description ?? "");
   const [note, setNote] = useState("");
   const [err, setErr] = useState<{ title?: string; description?: string; note?: string }>({});
-  const r = useRunner(viewer, book, onApplied);
+  const r = useRunner(viewer, book, onApplied, `${title}\u0000${description}`);
   const titleChanged = title.trim() !== book.title && title.trim() !== "";
   const descChanged = description.trim() !== (book.description ?? "").trim() && description.trim() !== "";
   const changed = titleChanged || descChanged;
@@ -134,10 +139,11 @@ function DetailsPanel({ book, viewer, onApplied }: PanelProps) {
       {viewer === "author" && <Note value={note} onChange={setNote} error={err.note} />}
       <Result outcome={r.outcome} viewer={viewer} />
       <div className="flex items-center gap-3">
-        <Button type="submit" loading={r.busy} loadingText={r.label("Requesting…")} disabled={!changed}>
+        <Button type="submit" loading={r.busy} loadingText={r.label("Requesting…")} disabled={!changed || r.locked}>
           {viewer === "admin" ? "Save change" : "Request change"}
         </Button>
-        {!changed && <span className="text-sm text-ink-3">Edit the title or description to enable this.</span>}
+        {r.locked && <span className="text-sm text-ink-3">Request sent. Change something to send another.</span>}
+        {!changed && !r.locked && <span className="text-sm text-ink-3">Edit the title or description to enable this.</span>}
       </div>
     </form>
   );
@@ -148,7 +154,7 @@ function ImagesPanel({ book, viewer, onApplied }: PanelProps) {
   const [banner, setBanner] = useState<File | null>(null);
   const [note, setNote] = useState("");
   const [err, setErr] = useState<{ cover?: string; banner?: string; note?: string }>({});
-  const r = useRunner(viewer, book, onApplied);
+  const r = useRunner(viewer, book, onApplied, `${cover?.name}|${banner?.name}`);
   const changed = !!cover || !!banner;
 
   const submit = async (e: React.FormEvent) => {
@@ -202,10 +208,11 @@ function ImagesPanel({ book, viewer, onApplied }: PanelProps) {
       {viewer === "author" && <Note value={note} onChange={setNote} error={err.note} />}
       <Result outcome={r.outcome} viewer={viewer} />
       <div className="flex items-center gap-3">
-        <Button type="submit" loading={r.busy} loadingText={r.label("Requesting…")} disabled={!changed}>
+        <Button type="submit" loading={r.busy} loadingText={r.label("Requesting…")} disabled={!changed || r.locked}>
           {viewer === "admin" ? "Save change" : "Request change"}
         </Button>
-        {!changed && <span className="text-sm text-ink-3">Choose a new image to enable this.</span>}
+        {r.locked && <span className="text-sm text-ink-3">Request sent. Change something to send another.</span>}
+        {!changed && !r.locked && <span className="text-sm text-ink-3">Choose a new image to enable this.</span>}
       </div>
     </form>
   );
@@ -218,7 +225,7 @@ function TagsPanel({ book, viewer, onApplied }: PanelProps) {
   const [tags, setTags] = useState<TagValue[]>(initial);
   const [note, setNote] = useState("");
   const [noteErr, setNoteErr] = useState<string>();
-  const r = useRunner(viewer, book, onApplied);
+  const r = useRunner(viewer, book, onApplied, tags.map(tagKey).join("|"));
   const changed =
     tags.length !== initial.length || tags.some((t) => !initial.some((i) => tagKey(i) === tagKey(t)));
 
@@ -238,10 +245,11 @@ function TagsPanel({ book, viewer, onApplied }: PanelProps) {
       {viewer === "author" && <Note value={note} onChange={setNote} error={noteErr} />}
       <Result outcome={r.outcome} viewer={viewer} />
       <div className="flex items-center gap-3">
-        <Button type="submit" loading={r.busy} loadingText={r.label("Requesting…")} disabled={!changed}>
+        <Button type="submit" loading={r.busy} loadingText={r.label("Requesting…")} disabled={!changed || r.locked}>
           {viewer === "admin" ? "Save change" : "Request change"}
         </Button>
-        {!changed && <span className="text-sm text-ink-3">Add or remove a shelf to enable this.</span>}
+        {r.locked && <span className="text-sm text-ink-3">Request sent. Change something to send another.</span>}
+        {!changed && !r.locked && <span className="text-sm text-ink-3">Add or remove a shelf to enable this.</span>}
       </div>
     </form>
   );
@@ -251,7 +259,7 @@ function ManuscriptPanel({ book, viewer, onApplied }: PanelProps) {
   const [file, setFile] = useState<File | null>(null);
   const [note, setNote] = useState("");
   const [noteErr, setNoteErr] = useState<string>();
-  const r = useRunner(viewer, book, onApplied);
+  const r = useRunner(viewer, book, onApplied, file?.name ?? "");
 
   if (book.isCompleted)
     return (
@@ -288,7 +296,7 @@ function ManuscriptPanel({ book, viewer, onApplied }: PanelProps) {
       {viewer === "author" && <Note value={note} onChange={setNote} error={noteErr} />}
       <Result outcome={r.outcome} viewer={viewer} />
       <div className="flex items-center gap-3">
-        <Button type="submit" loading={r.busy} loadingText={r.label("Requesting…")} disabled={!file}>
+        <Button type="submit" loading={r.busy} loadingText={r.label("Requesting…")} disabled={!file || r.locked}>
           {viewer === "admin" ? "Save change" : "Request change"}
         </Button>
         {!file && <span className="text-sm text-ink-3">Choose an EPUB to enable this.</span>}
@@ -302,7 +310,7 @@ function DangerPanel({ book, viewer, onApplied }: PanelProps) {
   const [typed, setTyped] = useState("");
   const [note, setNote] = useState("");
   const [noteErr, setNoteErr] = useState<string>();
-  const r = useRunner(viewer, book, onApplied);
+  const r = useRunner(viewer, book, onApplied, "");
   const matches = typed.trim() === book.title.trim();
 
   const confirm = async () => {

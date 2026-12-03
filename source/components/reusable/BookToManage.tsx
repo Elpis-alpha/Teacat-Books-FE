@@ -58,13 +58,13 @@ export default function BookToManage({ book, viewer, open, onToggle, pending, fl
         )}
       </AnimatePresence>
 
-      <div className={cn("relative flex items-center gap-1 transition-colors duration-(--dur-1)", open && "bg-paper-sunk/50")}>
+      <div className={cn("relative flex items-center gap-1 transition-colors duration-(--dur-1) hover:bg-ink/[.025]", open && "bg-paper-sunk/50 hover:bg-paper-sunk/50")}>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={panelId}
           onClick={onToggle}
-          className="flex min-w-0 flex-1 items-center gap-4 px-3 py-3.5 text-left hover:bg-ink/[.025] focus-visible:-outline-offset-2 sm:px-4"
+          className="flex min-w-0 flex-1 items-center gap-4 px-3 py-3.5 text-left focus-visible:-outline-offset-2 sm:px-4"
         >
           <Book src={book.mainImage} title={book.title} size="xs" tilt={false} className="shrink-0" />
           <span className="flex min-w-0 flex-1 flex-col gap-1">

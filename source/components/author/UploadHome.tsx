@@ -181,7 +181,7 @@ export default function UploadHome() {
     const controller = new AbortController();
     abortRef.current = controller;
     setPhase({ name: "uploading", progress: 0, sent: false });
-    const res = await uploadWithProgress<{ message: string }>(
+    const res = await uploadWithProgress<{ message: string; ticket?: { _id: string; ticketNumber: number } }>(
       routes.ticket.book.newBook,
       {
         title: title.trim(),
@@ -209,11 +209,13 @@ export default function UploadHome() {
       requestAnimationFrame(() => document.getElementById("upload-form-error")?.scrollIntoView({ block: "center", behavior: "smooth" }));
       return;
     }
-    // The create call does not return the ticket; look up the newest new-book ticket.
-    let ticketNumber: number | null = null;
-    const latest = await getApiJson<{ tickets: TicketLite[] }>(routes.ticket.book.get(3, 0, "createdAt:desc", false, false));
-    const mine = latest.tickets?.find((t) => t.action === "new-book" && t.newBook?.title === title.trim());
-    if (mine) ticketNumber = mine.ticketNumber;
+    // The create call returns the ticket; older back ends do not, so fall back to a lookup.
+    let ticketNumber: number | null = res.ticket?.ticketNumber ?? null;
+    if (ticketNumber === null) {
+      const latest = await getApiJson<{ tickets: TicketLite[] }>(routes.ticket.book.get(3, 0, "createdAt:desc", false, false));
+      const mine = latest.tickets?.find((t) => t.action === "new-book" && t.newBook?.title === title.trim());
+      if (mine) ticketNumber = mine.ticketNumber;
+    }
     setPhase({ name: "done", ticketNumber });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
