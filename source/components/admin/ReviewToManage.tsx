@@ -107,14 +107,14 @@ const ReviewToManage = forwardRef<HTMLLIElement, Props>(function ReviewToManage(
         <div className="flex items-start gap-3 sm:w-44 sm:shrink-0 sm:flex-col">
           <Book src={cover} title={book?.title ?? "Book"} size="xs" tilt={false} />
           <div className="min-w-0">
-            <Link href={`/book/${book?._id}`} target="_blank" rel="noreferrer" className="font-display text-base leading-snug text-ink underline-offset-4 hover:underline">
+            <Link href={`/book/${book?._id}`} className="font-display text-base leading-snug text-ink underline-offset-4 hover:underline">
               {book?.title}
             </Link>
           </div>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Link href={`/profile/${user._id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-ink underline-offset-4 hover:underline">
+            <Link href={`/profile/${user._id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-ink underline-offset-4 hover:underline">
               <Avatar src={user.avatar} name={user.name} size={24} />
               {user.name}
             </Link>

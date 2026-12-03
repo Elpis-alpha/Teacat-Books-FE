@@ -57,7 +57,7 @@ function Header({ ticket, sheet }: { ticket: ATicket; sheet?: boolean }) {
         <div className="min-w-0">
           <p className="text-sm font-semibold text-ink">
             {person.id ? (
-              <Link href={`/profile/${person.id}`} target="_blank" rel="noreferrer" className="underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+              <Link href={`/profile/${person.id}`} className="underline decoration-line-strong underline-offset-4 hover:decoration-ink">
                 {person.name}
               </Link>
             ) : (

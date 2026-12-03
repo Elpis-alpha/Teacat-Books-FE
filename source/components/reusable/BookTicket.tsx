@@ -32,7 +32,7 @@ function Header({ ticket, viewer, sheet }: { ticket: BTicket; viewer: Viewer; sh
       </div>
       <p className="text-sm text-ink-2">
         {ticket.bookID ? (
-          <Link href={`/book/${ticket.bookID}`} target="_blank" rel="noreferrer" className="font-reading text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+          <Link href={`/book/${ticket.bookID}`} className="font-reading text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
             {subject}
           </Link>
         ) : (
@@ -42,7 +42,7 @@ function Header({ ticket, viewer, sheet }: { ticket: BTicket; viewer: Viewer; sh
           <>
             {" by "}
             {person.id ? (
-              <Link href={`/profile/${person.id}`} target="_blank" rel="noreferrer" className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+              <Link href={`/profile/${person.id}`} className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
                 {person.name}
               </Link>
             ) : (

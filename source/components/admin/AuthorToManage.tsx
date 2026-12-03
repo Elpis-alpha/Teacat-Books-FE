@@ -2,6 +2,7 @@
 import { DotsThreeIcon, UserMinusIcon, UserIcon } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { postApiJson } from "@/source/api";
 import routes from "@/source/api/routes";
@@ -25,6 +26,7 @@ export const AUTHOR_ROW = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-
 export default function AuthorToManage({ author, onRemoved }: { author: SimpleUser; onRemoved: (id: string) => void }) {
   const booksCount = (author as { booksCount?: number }).booksCount;
   const [confirm, setConfirm] = useState(false);
+  const router = useRouter();
 
   const remove = async () => {
     const res = await postApiJson(routes.user.removeAuthorStatus, { userID: author._id });
@@ -62,7 +64,7 @@ export default function AuthorToManage({ author, onRemoved }: { author: SimpleUs
             <IconButton label={`Actions for ${author.name}`} icon={<DotsThreeIcon weight="bold" />} variant="ghost" size="sm" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem icon={<UserIcon />} onSelect={() => window.open(`/profile/${author._id}`, "_blank", "noopener")}>
+            <DropdownMenuItem icon={<UserIcon />} onSelect={() => router.push(`/profile/${author._id}`)}>
               View profile
             </DropdownMenuItem>
             <DropdownMenuItem icon={<UserMinusIcon />} tone="danger" onSelect={() => setConfirm(true)}>
