@@ -341,7 +341,7 @@ export default function BuyBookModal() {
           </Callout>
         )}
         <p className="text-sm text-ink-2">
-          Payments are handled by Helio in a new window. You pay in USDC.
+          Payments are handled by Helio in a new window, paid from your Solana wallet.
         </p>
       </div>
     );
