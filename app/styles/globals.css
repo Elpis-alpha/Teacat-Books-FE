@@ -447,6 +447,16 @@
   html:focus-within {
     scroll-behavior: smooth;
   }
+
+  /* After a client navigation Next focuses the new page's first element, often
+     <main id="main" tabindex="-1">, without preventScroll. <main> starts right
+     under the sticky top bar (plus the 6 px page fade offset), so without this
+     margin the focus scrolled the page about 70 px down, under the bar. The
+     margin reaches past the top of the document, so the focus (and the skip
+     link) leave the page at the top. */
+  main#main {
+    scroll-margin-top: calc(var(--topbar-h) + 2rem);
+  }
 }
 
 /* Theme switch: colours animate only inside this window. */
