@@ -33,7 +33,9 @@ export function Avatar({ src, name, size = 40, className, decorative = true }: A
       )}
       style={{ width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.38)) }}
     >
-      <span aria-hidden>{initials(name)}</span>
+      {/* Initials as generated content: the avatar is decorative inside named
+          controls ("Account menu for …"), so it adds no text to their name. */}
+      <span aria-hidden data-initials={initials(name)} className="before:content-[attr(data-initials)]" />
       {show && (
         <img
           src={cloudinaryUrl(src, { w: size * 2, ar: "1:1" })}

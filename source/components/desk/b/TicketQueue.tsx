@@ -11,10 +11,8 @@ import {
   SearchInput,
   Sheet,
   Skeleton,
+  SegmentedControl,
   StatusBadge,
-  Tabs,
-  TabsList,
-  TabsTrigger,
   Ticket,
   pageFromSearch,
 } from "@/source/components/ui";
@@ -66,6 +64,20 @@ type Props<T extends QueueTicket> = {
 };
 
 const PAGE = 20;
+
+/** Segment label with its count; the open and reviewed views are filters, not tab panels. */
+function QueueLabel({ label, count, active }: { label: string; count?: number; active: boolean }) {
+  return (
+    <>
+      {label}
+      {typeof count === "number" && (
+        <span className={cn("rounded-full px-1.5 py-px text-xs tabular-nums", active ? "bg-leaf-soft text-leaf" : "bg-card text-ink-2")}>
+          {count}
+        </span>
+      )}
+    </>
+  );
+}
 const LEAVE_MS = 700;
 
 function useUrlState() {
@@ -313,16 +325,15 @@ export function TicketQueue<T extends QueueTicket>({ noun, load, row, detail, se
           </Button>
         </div>
       ) : (
-        <Tabs value={tab} onValueChange={(v) => set({ tab: v === "open" ? null : v, page: null, ticket: null })}>
-          <TabsList aria-label={`Show ${noun}`}>
-            <TabsTrigger value="open" count={counts.open}>
-              Open
-            </TabsTrigger>
-            <TabsTrigger value="reviewed" count={counts.reviewed}>
-              Reviewed
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <SegmentedControl<QueueTab>
+          aria-label={`Show ${noun}`}
+          value={tab}
+          onValueChange={(v) => set({ tab: v === "open" ? null : v, page: null, ticket: null })}
+          options={[
+            { value: "open", label: <QueueLabel label="Open" count={counts.open} active={tab === "open"} /> },
+            { value: "reviewed", label: <QueueLabel label="Reviewed" count={counts.reviewed} active={tab === "reviewed"} /> },
+          ]}
+        />
       )}
       <form onSubmit={submitSearch} noValidate className="relative w-full lg:w-72" role="search">
         <label htmlFor="ticket-search" className="sr-only">
@@ -461,7 +472,7 @@ export function TicketQueue<T extends QueueTicket>({ noun, load, row, detail, se
   const parts = showing ? detail(showing, ctxFor(showing, isDesktop ? "pane" : "sheet")) : null;
 
   const detailPane = (
-    <section aria-label="Ticket details" className="hidden min-h-0 overflow-hidden rounded-card border border-line bg-card lg:flex lg:flex-col [@media(min-height:56rem)]:lg:h-full">
+    <section aria-label="Selected ticket" className="hidden min-h-0 overflow-hidden rounded-card border border-line bg-card lg:flex lg:flex-col [@media(min-height:56rem)]:lg:h-full">
       {isDesktop && selected && parts ? (
         <motion.div
           key={selected._id}
@@ -471,7 +482,14 @@ export function TicketQueue<T extends QueueTicket>({ noun, load, row, detail, se
           className="flex min-h-0 flex-1 flex-col"
         >
           <div className="shrink-0 border-b border-line px-6 pb-4 pt-5">{parts.header}</div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">{parts.body}</div>
+          <div
+            role="region"
+            aria-label="Ticket details"
+            tabIndex={0}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 focus-visible:-outline-offset-2"
+          >
+            {parts.body}
+          </div>
           {parts.footer && <div className="sticky bottom-0 z-10 shrink-0 border-t border-line bg-raised px-6 py-4">{parts.footer}</div>}
         </motion.div>
       ) : (

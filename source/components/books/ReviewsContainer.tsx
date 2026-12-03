@@ -54,7 +54,6 @@ function Histogram({
               aria-pressed={on}
               disabled={count === 0 && !on}
               onClick={() => onSelect(on ? null : n)}
-              aria-label={`${n} ${n === 1 ? "star" : "stars"}: ${pluralize(count, "rating")}${on ? ", showing these" : ""}`}
               className={cn(
                 "group grid min-h-9 w-full grid-cols-[2.5rem_1fr_2.5rem] items-center gap-3 rounded-control px-2 text-sm",
                 "transition-colors duration-(--dur-1) ease-out",
@@ -64,9 +63,10 @@ function Histogram({
             >
               <span className="inline-flex items-center gap-1 tabular-nums text-ink-2">
                 {n}
-                <StarIcon weight="fill" size={12} className="text-tea" />
+                <span className="sr-only">{n === 1 ? " star:" : " stars:"}</span>
+                <StarIcon aria-hidden weight="fill" size={12} className="text-tea" />
               </span>
-              <span className="relative h-2 overflow-hidden rounded-full bg-paper-sunk">
+              <span aria-hidden className="relative h-2 overflow-hidden rounded-full bg-paper-sunk">
                 <motion.span
                   className="absolute inset-0 origin-left rounded-full bg-tea"
                   initial={{ scaleX: 0 }}
@@ -77,6 +77,7 @@ function Histogram({
               </span>
               <span className={cn("text-right tabular-nums", on ? "font-semibold text-ink" : "text-ink-3")}>
                 {formatNumber(count)}
+                <span className="sr-only">{count === 1 ? " rating" : " ratings"}</span>
               </span>
             </button>
           </li>

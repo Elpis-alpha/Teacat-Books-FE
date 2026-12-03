@@ -8,7 +8,7 @@ export const og = {
   card: "#F8FAF4",
   ink: "#14231C",
   ink2: "#43554A",
-  ink3: "#5E6F64",
+  ink3: "#56675C",
   line: "#CCD5C4",
   lineStrong: "#A8B6A1",
   leaf: "#1E5C46",
