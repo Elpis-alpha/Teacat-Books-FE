@@ -88,9 +88,9 @@ export function useLoanDesk(data: BookPageData): LoanDesk {
     let block: BorrowBlock | null = null;
     if (book.withdrawn) block = "withdrawn";
     else if (book.totalCopies <= 0) block = "no-copies";
+    else if (book.availableCopies <= 0) block = "all-out"; // says so first; loan and cooldown notes follow
     else if (otherLoan) block = "other-loan";
     else if (cooldownEndsAt) block = "cooldown";
-    else if (book.availableCopies <= 0) block = "all-out";
     state = { kind: "open", block };
   }
 

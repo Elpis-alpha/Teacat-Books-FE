@@ -86,7 +86,7 @@ function OpenDesk({ desk, block }: { desk: Desk; block: Extract<Desk["state"], {
         className="mb-5"
       />
 
-      {block === "other-loan" && desk.otherLoan && (
+      {(block === "other-loan" || block === "all-out") && desk.otherLoan && (
         <Callout tone="tea" className="mb-4">
           You have “{desk.otherLoan.title}” on loan. Return it to borrow another.{" "}
           <Link href="/my-books" className="font-semibold text-leaf underline underline-offset-4">
@@ -94,7 +94,7 @@ function OpenDesk({ desk, block }: { desk: Desk; block: Extract<Desk["state"], {
           </Link>
         </Callout>
       )}
-      {block === "cooldown" && desk.cooldownEndsAt && (
+      {(block === "cooldown" || block === "all-out") && desk.cooldownEndsAt && (
         <Callout tone="tea" className="mb-4">
           You can borrow again on {formatDate(desk.cooldownEndsAt)}.
         </Callout>
@@ -108,7 +108,7 @@ function OpenDesk({ desk, block }: { desk: Desk; block: Extract<Desk["state"], {
             All copies are out
           </Button>
           <Helper>
-            {desk.nextDueBack ? `The next copy is due back ${formatShortDate(desk.nextDueBack)}. ` : ""}
+            {desk.nextDueBack ? `Next one is due back ${formatShortDate(desk.nextDueBack)}. ` : ""}
             <a href="#copies" className="font-semibold text-leaf underline underline-offset-4">
               See who has them
             </a>

@@ -182,6 +182,8 @@ export type CatalogueBook = {
   averageRating?: number;
   numberOfReviews?: number;
   isCompleted?: boolean;
+  /** Present only on the caller's current loan. */
+  myData?: { dueDate?: string };
 };
 
 export type CatalogueResult = {

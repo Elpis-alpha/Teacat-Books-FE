@@ -33,7 +33,7 @@ export function ForAuthors() {
           height={1333}
           loading="lazy"
           decoding="async"
-          className="size-full object-cover [mask-image:linear-gradient(to_bottom,black_55%,transparent)] lg:[mask-image:linear-gradient(to_right,transparent,black_42%)]"
+          className="size-full object-cover [mask-image:linear-gradient(to_bottom,black_55%,transparent)] lg:[mask-composite:intersect] lg:[mask-image:linear-gradient(to_right,transparent,black_42%),linear-gradient(to_bottom,transparent,black_22%,black_78%,transparent)]"
         />
       </div>
       <div className="container-page relative pb-16 pt-6 md:pb-24 lg:py-28">

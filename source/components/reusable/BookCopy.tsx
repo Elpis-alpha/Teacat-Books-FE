@@ -107,9 +107,15 @@ export const CopyToken = forwardRef<HTMLButtonElement, CopyTokenProps>(function 
 export function CopyCaption({ copy, now, linkHolder = true }: { copy: PageCopy; now?: number; linkHolder?: boolean }) {
   const holder = holderOf(copy);
   if (!holder) {
+    const release = copy.cooldownReleaseDate ? new Date(copy.cooldownReleaseDate) : null;
+    const dated = !!release && !Number.isNaN(release.getTime());
     return (
       <span className="text-xs text-leaf">
-        {copy.cooldownReleaseDate ? "Back on the shelf soon" : "On the shelf"}
+        {copy.cooldownReleaseDate
+          ? dated
+            ? `Back on the shelf ${formatShortDate(release)}`
+            : "Back on the shelf soon"
+          : "On the shelf"}
       </span>
     );
   }

@@ -86,7 +86,7 @@ export function YourDesk() {
               )}
             >
               {/* Current book */}
-              <div className="flex gap-5 p-5 sm:gap-7 sm:p-7" data-book-hover>
+              <div className="flex items-center gap-5 p-5 sm:gap-7 sm:p-7" data-book-hover>
                 <Book
                   src={main.book.mainImage}
                   title={main.book.title}
@@ -95,7 +95,7 @@ export function YourDesk() {
                   href={`/read/${main.book._id}`}
                   className="max-sm:w-24!"
                 />
-                <div className="flex min-w-0 flex-1 flex-col pt-1">
+                <div className="flex min-w-0 flex-1 flex-col">
                   <h3 className="font-display text-h3 text-ink">
                     <Link
                       href={`/book/${main.book._id}`}

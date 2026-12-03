@@ -111,6 +111,22 @@ export default function Catalogue({
   const nFilters = filterCount(filters);
   const unfiltered = nFilters === 0 && !filters.q;
 
+  // ----- document title: mirrors generateMetadata in app/books/page.tsx -------------------
+  const authorName = author?.name;
+  const onlyTag = filters.tags.length === 1 ? filters.tags[0] : null;
+  const onlyTagTitle = onlyTag ? (tags.find((t) => t.slug === onlyTag)?.title ?? slugTitle(onlyTag)) : null;
+  useEffect(() => {
+    const q = filters.q;
+    const head = q
+      ? `“${q.length > 60 ? `${q.slice(0, 59)}…` : q}” in the catalogue`
+      : filters.author && authorName
+        ? `Books by ${authorName}`
+        : onlyTagTitle
+          ? `${onlyTagTitle} books`
+          : "Browse the catalogue";
+    document.title = `${head} | Teacat Books`;
+  }, [filters.q, filters.author, authorName, onlyTagTitle]);
+
   // ----- search box -----------------------------------------------------------------
   const [text, setText] = useState(filters.q);
   const written = useRef(filters.q);
@@ -260,7 +276,7 @@ export default function Catalogue({
       <div className="mt-8 grid gap-x-12 lg:grid-cols-[15rem_minmax(0,1fr)]">
         {/* Filter rail */}
         <aside aria-label="Filters" className="hidden lg:block">
-          <div className="sticky top-[calc(var(--topbar-h)+1.5rem)] -mx-1 max-h-[calc(100dvh-var(--topbar-h)-3rem)] overflow-y-auto overscroll-contain px-1 pb-4">
+          <div className="-mx-1 px-1 pb-4 [@media(min-height:56rem)]:sticky [@media(min-height:56rem)]:top-[calc(var(--topbar-h)+1.5rem)]">
             <div className="mb-5 flex items-center justify-between">
               <h2 className="font-display text-h3 text-ink">Filters</h2>
               {nFilters > 0 && (
@@ -417,7 +433,7 @@ function Grid({ result, mineOf }: ListProps) {
     <ul className={GRID_CLASSES}>
       {result.books.map((b, i) => (
         <motion.li key={b._id} className="min-w-0" {...entrance(i)}>
-          <CatalogueCard book={b} mine={mineOf(b._id)} priority={i < 4} />
+          <CatalogueCard book={b} mine={mineOf(b._id)} dueAt={b.myData?.dueDate} priority={i < 4} />
         </motion.li>
       ))}
     </ul>
@@ -436,6 +452,7 @@ function List({ result, mineOf }: ListProps) {
               variant="row"
               book={b}
               mine={mine}
+              dueAt={b.myData?.dueDate}
               priority={i < 3}
               actions={
                 <>

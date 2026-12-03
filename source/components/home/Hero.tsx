@@ -33,7 +33,7 @@ export function Hero({
           column and its long first line runs out above the books, which start below it.
         */}
         {/* Below xl the wrapper dissolves so its children sit in the grid themselves. */}
-        <div className="contents xl:col-start-1 xl:row-start-1 xl:flex xl:flex-col">
+        <div className="contents xl:col-start-1 xl:row-start-1 xl:flex xl:flex-col xl:self-center xl:pb-10">
           <h1
             id="hero-title"
             className="font-display text-display text-ink md:text-h1 lg:col-span-2"
