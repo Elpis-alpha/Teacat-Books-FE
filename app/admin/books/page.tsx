@@ -1,16 +1,13 @@
-import AdminProvider from "@/source/components/providers/AdminProvider";
-import UserProvider from "@/source/components/providers/UserProvider";
-import { NormalPage } from "@/source/components/reusable/SimplePages";
+import type { Metadata } from "next";
+import { Suspense } from "react";
 import ManageBooks from "@/source/components/reusable/ManageBooks";
 
-export default function Home() {
+export const metadata: Metadata = { title: "Books" };
+
+export default function Page() {
   return (
-    <UserProvider>
-      <AdminProvider>
-        <NormalPage usePhysicalNavBar useStart>
-          <ManageBooks viewer="admin" />
-        </NormalPage>
-      </AdminProvider>
-    </UserProvider>
+    <Suspense>
+      <ManageBooks viewer="admin" />
+    </Suspense>
   );
 }

@@ -1,16 +1,13 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
 import ManageBooks from "@/source/components/reusable/ManageBooks";
-import AuthorProvider from "@/source/components/providers/AuthorProvider";
-import UserProvider from "@/source/components/providers/UserProvider";
-import { NormalPage } from "@/source/components/reusable/SimplePages";
 
-export default function Home() {
+export const metadata: Metadata = { title: "My books" };
+
+export default function Page() {
   return (
-    <UserProvider>
-      <AuthorProvider>
-        <NormalPage usePhysicalNavBar useStart>
-          <ManageBooks viewer="author" />
-        </NormalPage>
-      </AuthorProvider>
-    </UserProvider>
+    <Suspense>
+      <ManageBooks viewer="author" />
+    </Suspense>
   );
 }
