@@ -1,266 +1,219 @@
-import { AuthorTicketInterface } from "@/source/types/states";
-import { format } from "date-fns";
+"use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import toast from "react-hot-toast";
-import { ClipLoader } from "react-spinners";
-import { postApiJson } from "@/source/api";
+import { useEffect, useState } from "react";
+import { getApiJson, postApiJson } from "@/source/api";
 import routes from "@/source/api/routes";
-import TextInput from "../reusable/TextInput";
-import BooleanInput from "../reusable/BooleanInput";
+import { Avatar, Callout, Checkbox, ConfirmDialog, Field, Input, StatusBadge } from "@/source/components/ui";
+import { DecisionPanel } from "@/source/components/desk/b/DecisionPanel";
+import { Block, CopyText, Note, Outcome } from "@/source/components/desk/b/parts";
+import type { DetailContext, DetailParts } from "@/source/components/desk/b/TicketQueue";
+import { HELIO_WALLETS_URL, personOf } from "@/source/components/desk/b/helpers";
+import { formatDate } from "@/source/lib/format";
+import type { AuthorTicketInterface } from "@/source/types/states";
 
-type AuthorTicketProps = {
-  ticket: AuthorTicketInterface;
-  processingState: [
-    { on: "accepting" | "rejecting" | ""; data: string },
-    React.Dispatch<
-      React.SetStateAction<{
-        on: "accepting" | "rejecting" | "";
-        data: string;
-      }>
-    >
-  ];
-  refetch: () => void;
-};
-const AuthorTicket = (props: AuthorTicketProps) => {
-  const { ticket, refetch } = props;
-  const ticketType = ticket.action;
-  const [expandReview, setExpandReview] = useState(false);
-  const [reviewerFeedback, setReviewerFeedback] = useState("");
-  const [processingState, setProcessingState] = props.processingState;
-  const [walletHelioID, setWalletHelioID] = useState("");
-  const [rejectForever, setRejectForever] = useState(false);
+export type ATicket = Omit<AuthorTicketInterface, "status"> & { status: AuthorTicketInterface["status"] | "processing" };
 
-  const { authorName, authorID } = useMemo(() => {
-    if (typeof ticket.author === "string") {
-      return { authorName: "Author", authorID: ticket.author };
-    } else if (ticket.author) {
-      return {
-        authorName: ticket?.author?.name || "Author",
-        authorID: ticket?.author?._id || "",
-      };
-    } else {
-      return { authorName: "Author", authorID: "" };
+export const authorTicketType = (t: Pick<ATicket, "action">) => (t.action === "become-author" ? "Wants to publish" : "Wants to stop publishing");
+
+type Profile = { createdAt?: string; bio?: string };
+const profiles = new Map<string, Profile>();
+
+/** Member-since and bio for the applicant, fetched once per person. */
+function useProfile(id: string) {
+  const [p, setP] = useState<Profile | undefined>(profiles.get(id));
+  useEffect(() => {
+    if (!id || profiles.has(id)) {
+      setP(profiles.get(id));
+      return;
     }
-  }, [ticket.author]);
+    let alive = true;
+    getApiJson<{ user: Profile }>(routes.user.one(id)).then((res) => {
+      if (res.error || !res.user) return;
+      profiles.set(id, res.user);
+      if (alive) setP(res.user);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+  return p;
+}
 
-  const timestamp = useMemo(() => {
-    const createdAt = new Date(ticket.createdAt);
-    const dateReviewed = ticket.dateReviewed
-      ? new Date(ticket.dateReviewed)
-      : null;
-    return `${format(createdAt, "PPPP")}${
-      dateReviewed ? ` - ${format(dateReviewed, "PPPP")}` : ""
-    }`;
-  }, [ticket.createdAt, ticket.dateReviewed]);
+function Header({ ticket, sheet }: { ticket: ATicket; sheet?: boolean }) {
+  const person = personOf(ticket.author);
+  const profile = useProfile(person.id);
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-xs text-ink-3">
+        {sheet ? "Opened" : <span className="tabular-nums">Ticket #{ticket.ticketNumber}, opened</span>} {formatDate(ticket.createdAt)}
+        {ticket.dateReviewed && ticket.status !== "pending" && ticket.status !== "processing" && `, reviewed ${formatDate(ticket.dateReviewed)}`}
+      </p>
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="font-display text-h3 text-ink">{authorTicketType(ticket)}</h2>
+        <StatusBadge status={ticket.status} size="md" />
+      </div>
+      <div className="flex items-center gap-3">
+        <Avatar src={person.avatar} name={person.name} size={44} />
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-ink">
+            {person.id ? (
+              <Link href={`/profile/${person.id}`} target="_blank" rel="noreferrer" className="underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+                {person.name}
+              </Link>
+            ) : (
+              person.name
+            )}
+          </p>
+          <p className="text-xs text-ink-3">{profile?.createdAt ? `Member since ${formatDate(profile.createdAt)}` : "Member since unknown"}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
-  const approveTicket = async () => {
-    if (ticket.status !== "pending")
-      return toast.error("Ticket is not pending.");
-    if (!reviewerFeedback) return toast.error("Feedback is required.");
-    if (ticketType === "become-author") {
-      if (!walletHelioID) return toast.error("Wallet Helio ID is required.");
-      if (walletHelioID.length !== 24)
-        return toast.error("Wallet Helio ID is invalid.");
+function Footer({ ticket, ctx }: { ticket: ATicket; ctx: DetailContext<ATicket> }) {
+  const [error, setError] = useState<string | null>(null);
+  const [walletError, setWalletError] = useState<string | null>(null);
+  const [confirmForever, setConfirmForever] = useState(false);
+  const become = ticket.action === "become-author";
+  const { feedback, walletID, rejectForever } = ctx.draft;
+  if (ticket.status !== "pending") return null;
+  const working = !!ctx.busy;
+
+  const send = (approve: boolean) =>
+    ctx.run(
+      ticket,
+      approve ? "approve" : "reject",
+      () =>
+        postApiJson(routes.ticket.admin.reviewAuthor, {
+          ticketID: ticket._id,
+          reviewerFeedback: feedback.trim(),
+          approveTicket: approve,
+          walletHelioID: approve && become ? walletID.trim() : undefined,
+          rejectForever: !approve && become && rejectForever ? true : undefined,
+        }),
+      {
+        success: `Ticket #${ticket.ticketNumber} ${approve ? "approved" : "rejected"}`,
+        patch: { status: approve ? "approved" : "rejected", reviewerFeedback: feedback.trim(), dateReviewed: new Date().toISOString() },
+        failure: `We could not ${approve ? "approve" : "reject"} this ticket.`,
+      },
+    );
+
+  const approve = async () => {
+    setError(null);
+    if (become) {
+      const id = walletID.trim();
+      if (!id) return setWalletError("Paste the Helio wallet ID for this author.");
+      if (id.length !== 24) return setWalletError(`A Helio wallet ID has 24 characters. This one has ${id.length}.`);
     }
-
-    try {
-      setProcessingState({ on: "accepting", data: ticket._id });
-
-      const response = await postApiJson(routes.ticket.admin.reviewAuthor, {
-        ticketID: ticket._id,
-        reviewerFeedback: reviewerFeedback,
-        approveTicket: true,
-        walletHelioID:
-          ticketType === "become-author" ? walletHelioID : undefined,
-      });
-
-      if (response.error || !response.message) {
-        console.error(response);
-        toast.error(response.errorMessage || "Failed to approve ticket.");
-      } else {
-        toast.success("Ticket approved successfully.");
-        refetch();
-      }
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to approve ticket.");
-    }
-    setProcessingState({ on: "", data: "" });
+    setWalletError(null);
+    setError(await send(true));
   };
 
-  const rejectTicket = async () => {
-    if (ticket.status !== "pending")
-      return toast.error("Ticket is not pending.");
-    if (!reviewerFeedback) return toast.error("Feedback is required.");
-
-    try {
-      setProcessingState({ on: "rejecting", data: ticket._id });
-
-      const response = await postApiJson(routes.ticket.admin.reviewAuthor, {
-        ticketID: ticket._id,
-        reviewerFeedback: reviewerFeedback,
-        approveTicket: false,
-        rejectForever:
-          ticketType === "become-author"
-            ? rejectForever
-              ? "true"
-              : null
-            : null,
-      });
-
-      if (response.error || !response.message) {
-        console.error(response);
-        toast.error(response.errorMessage || "Failed to reject ticket.");
-      } else {
-        toast.success("Ticket rejected successfully.");
-        refetch();
-      }
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to reject ticket.");
-    }
-    setProcessingState({ on: "", data: "" });
+  const reject = async () => {
+    setError(null);
+    if (become && rejectForever) return setConfirmForever(true);
+    setError(await send(false));
   };
 
   return (
-    <div className="bg-sub-bg rounded-3xl py-6 px-7 text-sm sm:text-base font-proxima flex flex-col gap-4 sm:gap-6">
-      <h3 className="font-bold text-lg sm:text-2xl flex items-center gap-x-3 gap-y-1 flex-wrap">
-        Ticket #{ticket.ticketNumber} -{" "}
-        {ticketType === "become-author"
-          ? "Requesting Authorship"
-          : "Removing Authorship"}
-        <span
-          className="inline-block mr-2 font-normal text-sm py-0.5 px-3 rounded-lg uppercase"
-          style={{
-            backgroundColor:
-              ticket.status === "pending"
-                ? "#775900"
-                : ticket.status === "approved"
-                ? "#006a04"
-                : "#6e0000",
-          }}
-        >
-          {ticket.status}
-        </span>
-      </h3>
-      <div className="flex items-center gap-2">
-        <Link
-          target="_blank"
-          rel="noreferrer"
-          href={`/profile/${authorID}`}
-          className="underline"
-        >
-          {authorName}
-        </Link>
-      </div>
-      {ticketType === "become-author" && (
-        <div className="">
-          <p className="font-bold text-base sm:text-lg ">{"Author's"} Wallet</p>
-          <p className="">{ticket.wallet || "Not Provided"}</p>
-        </div>
-      )}
-      <div className="">
-        <p className="font-bold text-base sm:text-lg ">Message for reviewer</p>
-        <p className="">{ticket.messageForReviewer}</p>
-      </div>
-      {ticket.reviewerFeedback && (
-        <div className="">
-          <p className="font-bold text-base sm:text-lg ">Reviewer feedback</p>
-          <p className="">{ticket.reviewerFeedback}</p>
-        </div>
-      )}
-      <p className="text-xs sm:text-sm">{timestamp}</p>
-      <div className="flex flex-wrap gap-2">
-        {ticket.status === "pending" && !expandReview && (
-          <button
-            onClick={() => setExpandReview(true)}
-            className="text-white bg-highlight py-1.5 px-5 rounded-lg hover:opacity-50"
-            disabled={!!processingState.on}
-          >
-            Review
-          </button>
-        )}
-        {ticket.status === "pending" && expandReview && (
-          <button
-            onClick={() => setExpandReview(false)}
-            className="text-black bg-white py-1.5 px-5 rounded-lg hover:opacity-50"
-            disabled={!!processingState.on}
-          >
-            Cancel Review
-          </button>
-        )}
-      </div>
-      {ticket.status === "pending" && expandReview && (
-        <div className="flex flex-col gap-4">
-          {ticketType === "become-author" && (
-            <TextInput
-              label="Author's Wallet Helio ID"
-              onChange={setWalletHelioID}
-              value={walletHelioID}
-              readonly={!!processingState.on}
-              placeholder="Wallet Helio ID"
-              extraText={
+    <>
+      <DecisionPanel
+        draft={ctx.draft}
+        setDraft={ctx.setDraft}
+        busy={ctx.busy}
+        onApprove={approve}
+        onReject={reject}
+        rejectLabel={become && rejectForever ? "Reject permanently" : "Reject"}
+        error={error}
+        before={
+          become ? (
+            <Field
+              label="Helio wallet ID"
+              error={walletError ?? undefined}
+              hint={
                 <>
-                  Please generate a helio ID for the author wallet at{" "}
-                  <a
-                    href="https://app.dev.hel.io/settings/manage-wallets"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline text-blue-300"
-                  >
-                    helio
-                  </a>{" "}
-                  and paste it here. The author will receive the payment in this
-                  wallet.
+                  Create it on the{" "}
+                  <a href={HELIO_WALLETS_URL} target="_blank" rel="noreferrer" className="text-leaf underline underline-offset-4">
+                    Helio wallets page
+                  </a>
+                  . The author is paid here.
                 </>
               }
-            />
-          )}
-          <TextInput
-            label="Reviewer feedback"
-            onChange={setReviewerFeedback}
-            value={reviewerFeedback}
-            readonly={!!processingState.on}
-            isTextArea
-            placeholder="Feedback for author"
-            rows={5}
-          />
-          {ticketType === "become-author" && (
-            <BooleanInput
-              label="Reject forever (author cannot request authorship again)"
-              onToggle={() => setRejectForever((p) => !p)}
-              value={rejectForever}
-              readonly={!!processingState.on}
-            />
-          )}
-          <div className="flex gap-2">
-            <button
-              onClick={approveTicket}
-              disabled={!!processingState.on}
-              className="text-white bg-good-green py-1.5 px-5 rounded-lg hover:opacity-50 flex items-center gap-1.5"
+              count={{ value: walletID.trim().length, max: 24 }}
             >
-              Approve
-              {processingState.on === "accepting" &&
-                processingState.data === ticket._id && (
-                  <ClipLoader color="#fff" size={15} />
-                )}
-            </button>
-            <button
-              onClick={rejectTicket}
-              disabled={!!processingState.on}
-              className="text-white bg-bad-red py-1.5 px-5 rounded-lg hover:opacity-50 flex items-center gap-1.5"
-            >
-              Reject
-              {processingState.on === "rejecting" &&
-                processingState.data === ticket._id && (
-                  <ClipLoader color="#fff" size={15} />
-                )}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+              <Input
+                value={walletID}
+                readOnly={working}
+                maxLength={40}
+                autoComplete="off"
+                spellCheck={false}
+                inputSize="sm"
+                onChange={(e) => {
+                  ctx.setDraft({ walletID: e.target.value });
+                  if (walletError) setWalletError(null);
+                }}
+              />
+            </Field>
+          ) : undefined
+        }
+        after={
+          become ? (
+            <Checkbox
+              checked={rejectForever}
+              disabled={working || !feedback.trim()}
+              onCheckedChange={(v) => ctx.setDraft({ rejectForever: v })}
+              label="Reject permanently"
+              description={feedback.trim() ? "They cannot apply again." : "Add feedback to enable. They cannot apply again."}
+            />
+          ) : undefined
+        }
+        note={
+          !become ? (
+            <p className="text-xs text-ink-3">Approving ends their author status. Their books stay in the catalogue.</p>
+          ) : undefined
+        }
+      />
+      <ConfirmDialog
+        open={confirmForever}
+        onOpenChange={setConfirmForever}
+        title="Reject this application permanently?"
+        description={`${personOf(ticket.author).name} will not be able to apply to publish again. Your feedback is shown to them.`}
+        confirmLabel="Reject permanently"
+        loadingLabel="Rejecting…"
+        onConfirm={async () => {
+          const err = await send(false);
+          if (err) throw new Error(err);
+        }}
+      />
+    </>
   );
-};
-export default AuthorTicket;
+}
+
+/** Master-detail content for one author ticket. */
+export function authorTicketDetail(ticket: ATicket, ctx: DetailContext<ATicket>): DetailParts {
+  const decided = ticket.status !== "pending" && ticket.status !== "processing";
+  return {
+    title: `Ticket #${ticket.ticketNumber}`,
+    header: <Header ticket={ticket} sheet={ctx.layout === "sheet"} />,
+    body: (
+      <div className="flex flex-col gap-6">
+        {decided && <Outcome status={ticket.status} feedback={ticket.reviewerFeedback} reviewedAt={ticket.dateReviewed} />}
+        {ticket.action === "remove-author" && (
+          <Callout tone="tea" title="Approving ends their author status">
+            They can no longer upload books or ask for changes. Their books stay in the catalogue.
+          </Callout>
+        )}
+        <Block title="Their message">
+          <Note>{ticket.messageForReviewer}</Note>
+        </Block>
+        {ticket.action === "become-author" && (
+          <Block title="Wallet address">
+            {ticket.wallet ? <CopyText value={ticket.wallet} label="wallet address" /> : <p className="text-sm text-ink-3">No wallet address was provided.</p>}
+          </Block>
+        )}
+      </div>
+    ),
+    footer: decided ? undefined : <Footer ticket={ticket} ctx={ctx} />,
+  };
+}

@@ -1,16 +1,14 @@
-import AdminProvider from "@/source/components/providers/AdminProvider";
-import UserProvider from "@/source/components/providers/UserProvider";
-import { NormalPage } from "@/source/components/reusable/SimplePages";
+import type { Metadata } from "next";
 import ManageReviews from "@/source/components/admin/ManageReviews";
+import { PageHeader } from "@/source/components/ui";
 
-export default function Home() {
+export const metadata: Metadata = { title: "Reviews" };
+
+export default function Page() {
   return (
-    <UserProvider>
-      <AdminProvider>
-        <NormalPage usePhysicalNavBar useStart>
-          <ManageReviews />
-        </NormalPage>
-      </AdminProvider>
-    </UserProvider>
+    <>
+      <PageHeader size="desk" title="Reviews" description="Readers' reviews wait here until a librarian approves them." />
+      <ManageReviews />
+    </>
   );
 }

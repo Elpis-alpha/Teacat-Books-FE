@@ -1,190 +1,137 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import PaginatedItems from "../reusable/PaginatedItems";
-import { getApiJson } from "@/source/api";
+import { AnimatePresence } from "motion/react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef } from "react";
+import { getApiJson, unwrap } from "@/source/api";
 import routes from "@/source/api/routes";
-import { ClipLoader } from "react-spinners";
-import { BookReviewInterface } from "@/source/types/states";
+import { EmptyState, ErrorState, Pagination, Skeleton, Ticket, pageFromSearch } from "@/source/components/ui";
+import { useEverLoaded, useHold } from "@/source/components/desk/b/useHold";
+import { usePaginated } from "@/source/lib/hooks";
+import { cn } from "@/source/lib/cn";
+import type { BookReviewInterface } from "@/source/types/states";
 import ReviewToManage from "./ReviewToManage";
-import toast from "react-hot-toast";
 
-const ManageReviews = () => {
-  const processingState = useState({
-    on: "" as "approving" | "rejecting" | "",
-    data: "",
+type Res = { reviews: BookReviewInterface[]; count: number };
+const PAGE = 10;
+
+function Kbd({ children }: { children: string }) {
+  return <kbd className="rounded-[4px] border border-line bg-card px-1.5 py-0.5 font-sans text-xs font-semibold text-ink-2">{children}</kbd>;
+}
+
+function Reviews() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const refs = useRef(new Map<string, HTMLLIElement>());
+  const focusNext = useRef<string | null>(null);
+
+  const list = usePaginated<BookReviewInterface>({
+    pageSize: PAGE,
+    initialPage: pageFromSearch(params),
+    fetcher: async ({ limit, skip }) => {
+      const res = unwrap(await getApiJson<Res>(routes.book.review.all(limit, skip, "createdAt:desc", "pending", true, null, null)));
+      return { items: res.reviews ?? [], total: res.count ?? 0 };
+    },
   });
-  const processing = !!processingState[0].on;
 
-  const [data, setData] = useState({
-    available: false,
-    loading: true,
-    error: "Failed to fetch reviews",
-    reviews: [],
-  });
-
-  // pagination logic
-  const _page = useRef(0);
-  const [count, setCount] = useState(0);
-  const [resetPagination, setResetPagination] = useState(false);
-  useEffect(() => {
-    if (resetPagination) setResetPagination(false);
-  }, [resetPagination]);
-
-  useEffect(() => {
-    const fetchReviews = async () => {
-      setData({
-        available: false,
-        loading: true,
-        error: "Failed to fetch reviews",
-        reviews: [],
-      });
-
-      try {
-        const response = await getApiJson(
-          routes.book.review.all(
-            limit,
-            0,
-            "createdAt:asc",
-            "pending",
-            true,
-            null,
-            null
-          )
-        );
-        if (response.error || !response.reviews) {
-          setData({
-            available: false,
-            loading: false,
-            error: response.errorMessage || "Failed to fetch reviews",
-            reviews: [],
-          });
-        } else {
-          setData({
-            available: true,
-            loading: false,
-            error: "",
-            reviews: response.reviews,
-          });
-
-          if (typeof response.count === "number") {
-            setCount(response.count);
-          }
-        }
-      } catch (e) {
-        console.error(e);
-        setData({
-          available: false,
-          loading: false,
-          error: "Failed to fetch reviews",
-          reviews: [],
-        });
-      }
-    };
-
-    fetchReviews();
-  }, []);
-
-  const fetchReviews = async (page: number) => {
-    if (data.loading)
-      return toast.error("Please wait for the current request to finish.");
-
-    setData({
-      available: false,
-      loading: true,
-      error: "Failed to fetch reviews",
-      reviews: [],
-    });
-
-    try {
-      const response = await getApiJson(
-        routes.book.review.all(
-          limit,
-          page * limit,
-          "createdAt:desc",
-          "pending",
-          true,
-          null,
-          null
-        )
-      );
-      if (response.error || !response.reviews) {
-        setData({
-          available: false,
-          loading: false,
-          error: response.errorMessage || "Failed to fetch reviews",
-          reviews: [],
-        });
-      } else {
-        setData({
-          available: true,
-          loading: false,
-          error: "",
-          reviews: response.reviews,
-        });
-
-        _page.current = page;
-        if (typeof response.count === "number") {
-          setCount(response.count);
-        }
-      }
-    } catch (e) {
-      console.error(e);
-      setData({
-        available: false,
-        loading: false,
-        error: "Failed to fetch reviews",
-        reviews: [],
-      });
-    }
+  const [hold, holdExit] = useHold();
+  const everLoaded = useEverLoaded(list.status);
+  const decided = (id: string) => {
+    holdExit();
+    const i = list.items.findIndex((r) => r._id === id);
+    const next = list.items[i + 1] ?? list.items[i - 1];
+    focusNext.current = next?._id ?? null;
+    list.setItems((its) => its.filter((r) => r._id !== id));
+    setTimeout(list.refetch, 500);
   };
 
-  return (
-    <div className="w-full px-6 md:px-10 xl:px-16 py-4 sm:py-10 text-base sm:text-xl flex-1 flex flex-col font-proxima">
-      <div className="max-w-[1640px] w-full flex-1 flex flex-col items-center justify-center gap-5 sm:gap-10 mx-auto">
-        <h2 className="w-full font-proxima font-bold text-xl sm:text-4xl">
-          Manage Reviews
-        </h2>
-        <div className="w-full flex-1">
-          {data.loading ? (
-            <div className="w-full items-center justify-center flex p-5">
-              <ClipLoader color="#fff" size={40} />
+  // the next card takes focus once the decided one has left
+  useEffect(() => {
+    const id = focusNext.current;
+    if (!id) return;
+    focusNext.current = null;
+    requestAnimationFrame(() => refs.current.get(id)?.querySelector<HTMLElement>("[data-review-card]")?.focus());
+  }, [list.items]);
+
+  useEffect(() => {
+    if (list.status === "empty" && list.total > 0 && !list.isRefreshing) {
+      if (list.page > 0) list.setPage(list.page - 1);
+      else list.refetch();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.status, list.total]);
+
+  if (list.status === "loading" && !everLoaded)
+    return (
+      <div aria-busy="true" className="flex flex-col gap-4">
+        {Array.from({ length: 3 }, (_, i) => (
+          <div key={i} className="flex gap-6 rounded-card border border-line bg-card p-5">
+            <div className="flex w-52 flex-col gap-3">
+              <Skeleton className="h-21 w-14" />
+              <Skeleton className="h-4 w-36" />
             </div>
-          ) : data.available ? (
-            data.reviews.length === 0 ? (
-              <div className="w-full items-center justify-center flex p-5">
-                <p>No reviews found{_page.current > 0 && " on this page"}</p>
-              </div>
-            ) : (
-              <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-                {data.reviews.map((review: BookReviewInterface) => (
-                  <ReviewToManage
-                    key={review._id}
-                    processingState={processingState}
-                    review={review}
-                    refetch={() => fetchReviews(_page.current)}
-                  />
-                ))}
-              </div>
-            )
-          ) : (
-            <div className="w-full items-center justify-center flex p-5">
-              <p>{data.error || "An Error Occured"}</p>
+            <div className="flex flex-1 flex-col gap-3">
+              <Skeleton className="h-5 w-64" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-3/4" />
             </div>
-          )}
-        </div>
-        <div className="w-full ">
-          <PaginatedItems
-            count={count}
-            itemsPerPage={limit}
-            pageChange={(x) => fetchReviews(x)}
-            reset={resetPagination}
-            disabled={data.loading || processing}
-          />
-        </div>
+          </div>
+        ))}
       </div>
+    );
+  if (list.status === "error")
+    return <ErrorState title="We could not load the reviews." description={list.error ?? undefined} onRetry={list.refetch} retrying={list.isRefreshing} />;
+  if (list.status === "empty" && !hold)
+    return <EmptyState illustration={<Ticket />} title="No reviews are waiting for moderation." description="New reviews from readers appear here before they go on a book page." />;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <p className="text-sm text-ink-2" aria-live="polite">
+          {list.total} {list.total === 1 ? "review" : "reviews"} waiting
+        </p>
+        <p className="hidden text-xs text-ink-3 sm:block">
+          With a review focused, press <Kbd>A</Kbd> to approve or <Kbd>R</Kbd> to reject.
+        </p>
+      </div>
+      <ul className={cn("flex flex-col gap-4 transition-opacity duration-(--dur-2)", list.isRefreshing && "opacity-70")}>
+        <AnimatePresence initial={false}>
+          {list.items.map((r) => (
+            <ReviewToManage
+              key={r._id}
+              review={r}
+              onDecided={decided}
+              ref={(el) => {
+                if (el) refs.current.set(r._id, el);
+                else refs.current.delete(r._id);
+              }}
+            />
+          ))}
+        </AnimatePresence>
+      </ul>
+      <Pagination
+        page={list.page}
+        pageCount={list.pageCount}
+        onPageChange={(p) => {
+          list.setPage(p);
+          const sp = new URLSearchParams(window.location.search);
+          if (p === 0) sp.delete("page");
+          else sp.set("page", String(p + 1));
+          const qs = sp.toString();
+          router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
+        }}
+        disabled={list.isRefreshing}
+        aria-label="Review pages"
+        className="self-center"
+      />
     </div>
   );
-};
+}
 
-export default ManageReviews;
-const limit = 6;
+export default function ManageReviews() {
+  return (
+    <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+      <Reviews />
+    </Suspense>
+  );
+}

@@ -1,16 +1,14 @@
-import AdminProvider from "@/source/components/providers/AdminProvider";
-import UserProvider from "@/source/components/providers/UserProvider";
-import { NormalPage } from "@/source/components/reusable/SimplePages";
+import type { Metadata } from "next";
 import ManageAuthors from "@/source/components/admin/ManageAuthors";
+import { PageHeader } from "@/source/components/ui";
 
-export default function Home() {
+export const metadata: Metadata = { title: "Authors" };
+
+export default function Page() {
   return (
-    <UserProvider>
-      <AdminProvider>
-        <NormalPage usePhysicalNavBar useStart>
-          <ManageAuthors />
-        </NormalPage>
-      </AdminProvider>
-    </UserProvider>
+    <>
+      <PageHeader size="desk" title="Authors" description="Everyone who can publish on Teacat." />
+      <ManageAuthors />
+    </>
   );
 }

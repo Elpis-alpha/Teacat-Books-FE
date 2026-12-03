@@ -1,16 +1,14 @@
+import type { Metadata } from "next";
 import ManageTickets from "@/source/components/reusable/ManageTickets";
-import AdminProvider from "@/source/components/providers/AdminProvider";
-import UserProvider from "@/source/components/providers/UserProvider";
-import { NormalPage } from "@/source/components/reusable/SimplePages";
+import { PageHeader } from "@/source/components/ui";
 
-export default function Home() {
+export const metadata: Metadata = { title: "Book tickets" };
+
+export default function Page() {
   return (
-    <UserProvider>
-      <AdminProvider>
-        <NormalPage usePhysicalNavBar useStart>
-          <ManageTickets viewer="admin" />
-        </NormalPage>
-      </AdminProvider>
-    </UserProvider>
+    <>
+      <PageHeader size="desk" title="Book tickets" description="Uploads and changes waiting for a librarian." />
+      <ManageTickets viewer="admin" />
+    </>
   );
 }

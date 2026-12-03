@@ -1,225 +1,134 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import PaginatedItems from "../reusable/PaginatedItems";
-import { getApiJson } from "@/source/api";
+import { AnimatePresence } from "motion/react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { getApiJson, unwrap } from "@/source/api";
 import routes from "@/source/api/routes";
-import toast from "react-hot-toast";
-import { ClipLoader } from "react-spinners";
-import { SimpleUser } from "@/source/types/states";
-import AuthorToManage from "./AuthorToManage";
+import { EmptyState, ErrorState, Field, NoResults, Pagination, SearchInput, Skeleton, pageFromSearch } from "@/source/components/ui";
+import { useEverLoaded, useHold } from "@/source/components/desk/b/useHold";
+import { useDebouncedValue, usePaginated } from "@/source/lib/hooks";
+import { cn } from "@/source/lib/cn";
+import type { SimpleUser } from "@/source/types/states";
+import AuthorToManage, { AUTHOR_ROW } from "./AuthorToManage";
 
-const ManageAuthors = () => {
-  const [searchValue, setSearchValue] = useState("");
-  const processingState = useState({
-    on: "" as "removing" | "",
-    data: "",
-  });
-  const processing = !!processingState[0].on;
+type Res = { users: SimpleUser[]; count: number };
+const PAGE = 20;
 
-  const [data, setData] = useState({
-    available: false,
-    loading: true,
-    error: "Failed to fetch authors",
-    authors: [],
-  });
+function Authors() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const q = (params.get("q") ?? "").trim();
+  const [term, setTerm] = useState(q);
+  const debounced = useDebouncedValue(term.trim(), 350);
 
-  // pagination logic
-  const _page = useRef(0);
-  const [count, setCount] = useState(0);
-  const [resetPagination, setResetPagination] = useState(false);
-  useEffect(() => {
-    if (resetPagination) setResetPagination(false);
-  }, [resetPagination]);
-
-  useEffect(() => {
-    const fetchAuthors = async () => {
-      setData({
-        available: false,
-        loading: true,
-        error: "Failed to fetch authors",
-        authors: [],
-      });
-
-      try {
-        const response = await getApiJson(
-          routes.user.all(limit, 0, "createdAt:asc", true, null)
-        );
-        if (response.error || !response.users) {
-          setData({
-            available: false,
-            loading: false,
-            error: response.errorMessage || "Failed to fetch authors",
-            authors: [],
-          });
-        } else {
-          setData({
-            available: true,
-            loading: false,
-            error: "",
-            authors: response.users,
-          });
-
-          if (typeof response.count === "number") {
-            setCount(response.count);
-          }
-        }
-      } catch (e) {
-        console.error(e);
-        setData({
-          available: false,
-          loading: false,
-          error: "Failed to fetch authors",
-          authors: [],
-        });
-      }
-    };
-
-    fetchAuthors();
-  }, []);
-
-  const fetchAuthors = async (page: number, text: string | null = null) => {
-    if (data.loading)
-      return toast.error("Please wait for the current request to finish.");
-
-    setData({
-      available: false,
-      loading: true,
-      error: "Failed to fetch authors",
-      authors: [],
-    });
-
-    try {
-      const response = await getApiJson(
-        routes.user.all(limit, page * limit, "createdAt:desc", true, text)
-      );
-      if (response.error || !response.users) {
-        setData({
-          available: false,
-          loading: false,
-          error: response.errorMessage || "Failed to fetch authors",
-          authors: [],
-        });
-      } else {
-        setData({
-          available: true,
-          loading: false,
-          error: "",
-          authors: response.users,
-        });
-
-        _page.current = page;
-        if (typeof response.count === "number") {
-          setCount(response.count);
-        }
-      }
-    } catch (e) {
-      console.error(e);
-      setData({
-        available: false,
-        loading: false,
-        error: "Failed to fetch authors",
-        authors: [],
-      });
+  const setUrl = (patch: Record<string, string | null>) => {
+    const sp = new URLSearchParams(window.location.search);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) sp.set(k, v);
+      else sp.delete(k);
     }
+    const qs = sp.toString();
+    router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
   };
 
-  const handleSearch: React.FormEventHandler<HTMLFormElement> = (e) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (debounced !== q) setUrl({ q: debounced || null, page: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debounced]);
 
-    if (!searchValue) return toast.error("Please enter a search text.");
+  const list = usePaginated<SimpleUser>({
+    pageSize: PAGE,
+    initialPage: pageFromSearch(params),
+    deps: [q],
+    fetcher: async ({ limit, skip }) => {
+      const res = unwrap(await getApiJson<Res>(routes.user.all(limit, skip, "createdAt:desc", true, q || null)));
+      return { items: res.users ?? [], total: res.count ?? 0 };
+    },
+  });
 
-    const text = searchValue.trim() || null;
-
-    setResetPagination(true);
-    fetchAuthors(0, text).catch(() => {});
+  const [hold, holdExit] = useHold();
+  const everLoaded = useEverLoaded(list.status);
+  const removed = (id: string) => {
+    holdExit();
+    list.setItems((its) => its.filter((a) => a._id !== id));
+    setTimeout(list.refetch, 450);
   };
 
   return (
-    <div className="w-full px-6 md:px-10 xl:px-16 py-4 sm:py-10 text-base sm:text-xl flex-1 flex flex-col font-proxima">
-      <div className="max-w-[1640px] w-full flex-1 flex flex-col items-center justify-center gap-5 sm:gap-10 mx-auto">
-        <h2 className="w-full font-proxima font-bold text-xl sm:text-4xl">
-          Manage Authors
-        </h2>
-        <div className="w-full">
-          <form
-            onSubmit={handleSearch}
-            className="w-full flex flex-col sm:flex-row gap-4"
-          >
-            <input
-              type="text"
-              readOnly={data.loading || processing}
-              name="search"
-              value={searchValue}
-              onChange={(e) => setSearchValue(e.target.value)}
-              placeholder="Search authors e.g. Alex Cinder"
-              className="w-full flex-1 px-7 py-2.5 rounded-lg bg-white/5"
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-ink-2" aria-live="polite">
+          {list.status === "loading" ? "Loading authors" : `${list.total} ${list.total === 1 ? "author" : "authors"}${q ? ` matching “${q}”` : ""}`}
+        </p>
+        <form role="search" onSubmit={(e) => e.preventDefault()} className="w-full sm:w-80">
+          <Field label="Search authors by name" hideLabel>
+            <SearchInput
+              inputSize="sm"
+              placeholder="Search by name"
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+              onClear={() => setTerm("")}
             />
-            <div className="flex gap-4">
-              <button
-                type="submit"
-                disabled={data.loading || processing}
-                className="bg-highlight hover:bg-highlight-dark py-2 sm:py-2.5 px-7 rounded-lg"
-              >
-                Search
-              </button>
-              <button
-                type="button"
-                disabled={data.loading || processing}
-                onClick={() => {
-                  setResetPagination(true);
-                  setSearchValue("");
-                  fetchAuthors(0, null).catch(() => {});
-                }}
-                className="bg-transparent border-2 py-1.5 sm:py-2 px-7 rounded-lg hover:opacity-50"
-              >
-                Reset
-              </button>
-            </div>
-          </form>
-        </div>
-        <div className="w-full flex-1">
-          {data.loading ? (
-            <div className="w-full items-center justify-center flex p-5">
-              <ClipLoader color="#fff" size={40} />
-            </div>
-          ) : data.available ? (
-            data.authors.length === 0 ? (
-              <div className="w-full items-center justify-center flex p-5">
-                <p>No authors found{_page.current > 0 && " on this page"}</p>
-              </div>
-            ) : (
-              <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-                {data.authors.map((author: SimpleUser) => (
-                  <AuthorToManage
-                    key={author._id}
-                    processingState={processingState}
-                    author={author}
-                    refetch={() =>
-                      fetchAuthors(_page.current, searchValue.trim() || null)
-                    }
-                  />
-                ))}
-              </div>
-            )
-          ) : (
-            <div className="w-full items-center justify-center flex p-5">
-              <p>{data.error || "An Error Occured"}</p>
-            </div>
-          )}
-        </div>
-        <div className="w-full ">
-          <PaginatedItems
-            count={count}
-            itemsPerPage={limit}
-            pageChange={(x) => fetchAuthors(x, searchValue.trim() || null)}
-            reset={resetPagination}
-            disabled={data.loading || processing}
-          />
-        </div>
+          </Field>
+        </form>
       </div>
+
+      <section aria-label="Authors" className="overflow-hidden rounded-card border border-line bg-card">
+        <div className={cn(AUTHOR_ROW, "hidden border-b border-line bg-paper-sunk/50 px-4 py-2 text-xs font-semibold text-ink-3 md:grid")}>
+          <span>Author</span>
+          <span>Bio</span>
+          <span className="w-8" />
+        </div>
+        {list.status === "loading" && !everLoaded ? (
+          <div aria-busy="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className={cn(AUTHOR_ROW, "border-b border-line px-4 py-3 last:border-b-0")}>
+                <div className="flex items-center gap-3">
+                  <Skeleton shape="circle" className="size-10" />
+                  <Skeleton className="h-4 w-32" />
+                </div>
+                <Skeleton className="hidden h-4 w-3/4 md:block" />
+                <Skeleton className="size-8" />
+              </div>
+            ))}
+          </div>
+        ) : list.status === "error" ? (
+          <ErrorState compact title="We could not load the authors." description={list.error ?? undefined} onRetry={list.refetch} retrying={list.isRefreshing} />
+        ) : list.status === "empty" && !hold ? (
+          <div className="p-4">
+            <EmptyState illustration={<NoResults />} title={q ? `No author matches “${q}”.` : "There are no authors yet."} description={q ? "Check the spelling, or clear the search." : "Approved authors appear here."} />
+          </div>
+        ) : (
+          <ul className={cn("transition-opacity duration-(--dur-2)", list.isRefreshing && "opacity-70")}>
+            <AnimatePresence initial={false}>
+              {list.items.map((a) => (
+                <AuthorToManage key={a._id} author={a} onRemoved={removed} />
+              ))}
+            </AnimatePresence>
+          </ul>
+        )}
+      </section>
+
+      <Pagination
+        page={list.page}
+        pageCount={list.pageCount}
+        onPageChange={(p) => {
+          list.setPage(p);
+          setUrl({ page: p === 0 ? null : String(p + 1) });
+        }}
+        disabled={list.isRefreshing}
+        aria-label="Author pages"
+        className="self-center"
+      />
     </div>
   );
-};
+}
 
-export default ManageAuthors;
-const limit = 6;
+export default function ManageAuthors() {
+  return (
+    <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+      <Authors />
+    </Suspense>
+  );
+}
