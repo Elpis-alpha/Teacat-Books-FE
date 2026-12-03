@@ -60,15 +60,36 @@ export type BookCardProps = {
   className?: string;
 };
 
-function Ownership({ mine, dueAt }: { mine: "borrowed" | "bought"; dueAt?: string | Date | null }) {
+function Ownership({
+  mine,
+  dueAt,
+  compact = false,
+  className,
+}: {
+  mine: "borrowed" | "bought";
+  dueAt?: string | Date | null;
+  /** One line on narrow cover cards: "Due 17 Dec" (screen readers still hear "Borrowed, due …"). */
+  compact?: boolean;
+  className?: string;
+}) {
   return mine === "borrowed" ? (
-    <p className="inline-flex items-center gap-1.5 text-xs text-leaf">
-      <BookmarkSimpleIcon weight="fill" aria-hidden className="size-3.5" />
-      {dueAt ? `Borrowed, due ${formatShortDate(dueAt)}` : "Borrowed"}
+    <p className={cn("inline-flex items-center gap-1.5 whitespace-nowrap text-xs leading-4 text-leaf", className)}>
+      <BookmarkSimpleIcon weight="fill" aria-hidden className="size-3.5 shrink-0" />
+      {dueAt && compact ? (
+        <span>
+          <span className="sr-only">Borrowed, due </span>
+          <span aria-hidden>Due </span>
+          {formatShortDate(dueAt)}
+        </span>
+      ) : dueAt ? (
+        `Borrowed, due ${formatShortDate(dueAt)}`
+      ) : (
+        "Borrowed"
+      )}
     </p>
   ) : (
-    <p className="inline-flex items-center gap-1.5 text-xs text-tea-ink">
-      <BooksIcon weight="fill" aria-hidden className="size-3.5" />
+    <p className={cn("inline-flex items-center gap-1.5 whitespace-nowrap text-xs leading-4 text-tea-ink", className)}>
+      <BooksIcon weight="fill" aria-hidden className="size-3.5 shrink-0" />
       In your library
     </p>
   );
@@ -199,14 +220,10 @@ export function BookCard({
       {onShelf ? <ShelfLedge /> : null}
       <div className={cn("flex min-w-0 flex-col gap-1", onShelf ? "pt-3.5" : "pt-4")}>
         {mine ? (
-          <Ownership mine={mine} dueAt={dueAt} />
+          <Ownership mine={mine} dueAt={dueAt} compact />
         ) : (
-          reserveOwnership && (
-            // Same height as the ownership line, so this caption lines up with a neighbour's.
-            <div aria-hidden className="invisible">
-              <Ownership mine="bought" />
-            </div>
-          )
+          // Same element and height as the ownership line, so this caption lines up with a neighbour's.
+          reserveOwnership && <Ownership mine="bought" className="invisible" />
         )}
         {/* Exactly two lines reserved, so titles of one and two lines align in a row. */}
         <H className="line-clamp-2 min-h-[2lh] text-body font-semibold leading-snug text-ink">
