@@ -105,7 +105,7 @@ const AuthorStatus = () => {
         {status === "in-active" && mode !== "apply" && (
           <div className="flex flex-col items-start gap-4">
             <p className="text-ink-2">
-              You are a reader. Apply to publish and a librarian will review your application. Approved authors get an author desk for uploading books, managing copies and tracking reviews. Payouts go to a Solana USDC wallet.
+              You are a reader. Apply to publish and a librarian will review your application. Approved authors get an author desk for uploading books, managing copies and tracking reviews. Payouts go to your Solana wallet.
             </p>
             <Button leftIcon={<PenNibIcon />} onClick={() => setMode("apply")}>
               Apply to publish
@@ -182,7 +182,7 @@ const AuthorStatus = () => {
                 </Callout>
               )}
               {mode === "apply" && (
-                <Field label="Solana wallet address" error={errors.wallet} hint="A Solana wallet that can receive USDC.">
+                <Field label="Solana wallet address" error={errors.wallet} hint="The Solana wallet your payouts go to.">
                   <Input value={wallet} onChange={(e) => setWallet(e.target.value)} disabled={busy === "create"} autoComplete="off" spellCheck={false} />
                 </Field>
               )}

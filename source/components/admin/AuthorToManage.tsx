@@ -23,6 +23,7 @@ export const AUTHOR_ROW = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-
 
 /** One author: avatar, name, bio, and an actions menu. Removes itself with an exit animation. */
 export default function AuthorToManage({ author, onRemoved }: { author: SimpleUser; onRemoved: (id: string) => void }) {
+  const booksCount = (author as { booksCount?: number }).booksCount;
   const [confirm, setConfirm] = useState(false);
 
   const remove = async () => {
@@ -43,9 +44,14 @@ export default function AuthorToManage({ author, onRemoved }: { author: SimpleUs
       <div className={cn(AUTHOR_ROW, "px-4 py-3")}>
         <div className="flex min-w-0 items-center gap-3">
           <Avatar src={author.avatar} name={author.name} size={40} />
-          <Link href={`/profile/${author._id}`} className="min-w-0 truncate text-sm font-semibold text-ink underline-offset-4 hover:underline">
-            {author.name}
-          </Link>
+          <div className="flex min-w-0 flex-col">
+            <Link href={`/profile/${author._id}`} className="min-w-0 truncate text-sm font-semibold text-ink underline-offset-4 hover:underline">
+              {author.name}
+            </Link>
+            {typeof booksCount === "number" && (
+              <span className="text-xs tabular-nums text-ink-3">{booksCount === 1 ? "1 book" : `${booksCount} books`}</span>
+            )}
+          </div>
         </div>
         <p className="col-span-2 col-start-1 row-start-2 mt-1 line-clamp-1 text-sm text-ink-2 md:col-span-1 md:col-start-2 md:row-start-1 md:mt-0">
           {author.bio?.trim() || <span className="text-ink-3">No bio yet.</span>}

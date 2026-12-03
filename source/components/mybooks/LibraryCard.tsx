@@ -18,7 +18,7 @@ type Props = {
 const MONTH_YEAR = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" });
 
 /**
- * The reader's library card: a ruled foot like an index card, the name and
+ * The reader's library card: the name and
  * member-since date, and the three numbers from get-me. A stat the API did
  * not send is left out.
  */
@@ -53,11 +53,11 @@ export function LibraryCard({ name, avatar, me, loading, onLoan }: Props) {
           </Button>
         </div>
 
-        <dl className="grid grid-flow-col auto-cols-fr px-5 md:px-8">
+        <dl className="grid" style={{ gridTemplateColumns: `repeat(${Math.max(1, stats.length)}, minmax(0, 1fr))` }}>
           {stats.map((s, i) => (
             <div
               key={s.label}
-              className={`flex min-w-0 flex-col justify-center gap-1 py-5 ${i > 0 ? "border-l border-line pl-4 md:pl-8" : "pr-4"}`}
+              className={`flex min-w-0 flex-col justify-center gap-1 py-5 px-4 md:px-8 ${i > 0 ? "border-l border-line" : ""}`}
             >
               <dd className="order-1 font-display text-h2 leading-none tabular-nums text-ink">
                 {typeof s.value === "number" ? formatNumber(s.value) : <Skeleton className="h-8 w-10 rounded-[6px]" />}
@@ -67,11 +67,6 @@ export function LibraryCard({ name, avatar, me, loading, onLoan }: Props) {
           ))}
         </dl>
 
-        {/* the blank ruled lines at the foot of an index card: decorative, never behind text */}
-        <div
-          aria-hidden
-          className="hidden h-[4.5rem] border-t border-line-strong opacity-60 sm:block [background-image:repeating-linear-gradient(to_bottom,transparent_0,transparent_23px,var(--color-line)_23px,var(--color-line)_24px)]"
-        />
       </div>
     </section>
   );

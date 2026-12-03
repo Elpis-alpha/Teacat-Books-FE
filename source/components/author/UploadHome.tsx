@@ -411,7 +411,7 @@ export default function UploadHome() {
                     placeholder="12"
                   />
                 </Field>
-                <Field label="Price to buy (USD)" error={errors.price} hint="Paid in USDC.">
+                <Field label="Price to buy (USD)" error={errors.price} hint="Readers pay this to keep the book.">
                   <NumberInput
                     id={fieldId("price")}
                     value={price}
