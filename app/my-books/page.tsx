@@ -1,13 +1,17 @@
-import UserProvider from "@/source/components/providers/UserProvider";
-import { NormalPage } from "@/source/components/reusable/SimplePages";
+import type { Metadata } from "next";
 import MyBooksPage from "@/source/components/books/MyBooksPage";
+import UserProvider from "@/source/components/providers/UserProvider";
 
-export default function Home() {
+export const metadata: Metadata = {
+  title: "My books",
+  description: "Your loan, your library and your borrowing history.",
+  robots: { index: false },
+};
+
+export default function Page() {
   return (
-    <UserProvider>
-      <NormalPage usePhysicalNavBar useStart>
-        <MyBooksPage />
-      </NormalPage>
+    <UserProvider skeleton="list">
+      <MyBooksPage />
     </UserProvider>
   );
 }

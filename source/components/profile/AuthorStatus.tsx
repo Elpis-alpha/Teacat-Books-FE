@@ -1,194 +1,212 @@
-import { postApiJson } from "@/source/api";
+"use client";
+import { ArrowRightIcon, FileTextIcon, PenNibIcon } from "@phosphor-icons/react";
+import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { getApiJson, postApiJson } from "@/source/api";
 import routes from "@/source/api/routes";
-import { validateAddress } from "@/source/helpers";
+import { Button, Callout, Field, Input, StatusBadge, Textarea, useConfirm } from "@/source/components/ui";
+import { dur, ease } from "@/source/lib/motion";
+import { notify } from "@/source/lib/notify";
 import { useAppDispatch, useAppSelector } from "@/source/store/hooks";
 import { setModal } from "@/source/store/slice/UIslice";
 import { setUserAuthor } from "@/source/store/slice/userSlice";
-import { midProfileProps } from "@/source/types/misc";
-import { FormEventHandler, useState } from "react";
-import toast from "react-hot-toast";
-import { FaInfo, FaTimes } from "react-icons/fa";
-import { ClipLoader } from "react-spinners";
+import type { AuthorTicket } from "@/source/types/states";
+import { ProfileSection } from "./ProfileSection";
 
-const AuthorStatus = ({ profileProcessing }: midProfileProps) => {
+// Solana addresses are base58, 32 to 44 characters. The server does the real check.
+const WALLET_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+type Mode = "apply" | "remove" | null;
+
+const AuthorStatus = () => {
   const dispatch = useAppDispatch();
-  const [processing, setProcessing] = profileProcessing;
-  const { status, ticketID } = useAppSelector((state) => state.user).data!
-    .author;
+  const confirm = useConfirm();
+  const { status, ticketID } = useAppSelector((s) => s.user.data)!.author;
 
-  const [showForm, setShowForm] = useState(false);
+  const [mode, setMode] = useState<Mode>(null);
   const [wallet, setWallet] = useState("");
-  const [messageForReviewer, setMessageForReviewer] = useState("");
-  const formHandler: FormEventHandler<HTMLFormElement> = async (e) => {
+  const [message, setMessage] = useState("");
+  const [errors, setErrors] = useState<{ wallet?: string; message?: string; form?: string }>({});
+  const [busy, setBusy] = useState<"" | "create" | "cancel">("");
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  // Reviewer feedback for a rejected application.
+  useEffect(() => {
+    if (status !== "rejected" || !ticketID) return;
+    let live = true;
+    getApiJson<{ ticket: AuthorTicket }>(routes.ticket.author.myTicket).then((res) => {
+      if (live && !res.error && res.ticket?.reviewerFeedback) setFeedback(res.ticket.reviewerFeedback);
+    });
+    return () => {
+      live = false;
+    };
+  }, [status, ticketID]);
+
+  const openTicket = () => dispatch(setModal({ active: true, type: "author-ticket" }));
+
+  function close() {
+    setMode(null);
+    setErrors({});
+  }
+
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (processing) return toast.error("Please wait for the current process.");
-    if (status === "pending-approval" || status === "pending-removal")
-      return toast.error("Please wait for the admin to review your request.");
-    if (status === "rejected")
-      return toast.error("Your previous author request has been rejected.");
-    if (!messageForReviewer.trim())
-      return toast.error("Please enter a message for the reviewer.");
-    if (status === "in-active" && !wallet.trim())
-      return toast.error("Please enter your wallet address.");
-    if (status === "in-active" && !validateAddress(wallet.trim()))
-      return toast.error("Please enter a valid wallet address.");
-
-    try {
-      setProcessing("creating-author-ticket");
-
-      const response = await postApiJson(routes.ticket.author.create, {
-        wallet: wallet.trim(),
-        messageForReviewer: messageForReviewer.trim(),
-      });
-
-      if (response.error || !response.author) {
-        console.error(response);
-        toast.error(response.errorMessage || "Failed to create author ticket.");
-      } else {
-        dispatch(setUserAuthor(response.author));
-        toast.success("Author ticket created successfully.");
-
-        setShowForm(false);
-        setWallet("");
-        setMessageForReviewer("");
-      }
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to create author ticket.");
+    const v: typeof errors = {};
+    if (mode === "apply") {
+      if (!wallet.trim()) v.wallet = "Enter your wallet address.";
+      else if (!WALLET_RE.test(wallet.trim())) v.wallet = "That does not look like a Solana wallet address. Check it and try again.";
     }
+    if (!message.trim()) v.message = mode === "apply" ? "Tell the reviewers a little about your books." : "Tell the reviewers why you are stepping back.";
+    setErrors(v);
+    if (Object.keys(v).length) return;
+    setBusy("create");
+    const res = await postApiJson<{ author: userDataType["author"] }>(routes.ticket.author.create, {
+      wallet: mode === "apply" ? wallet.trim() : "",
+      messageForReviewer: message.trim(),
+    });
+    setBusy("");
+    if (res.error || !res.author) return setErrors({ form: res.errorMessage || "We could not send your request. Try again." });
+    dispatch(setUserAuthor(res.author));
+    notify.success(mode === "apply" ? "Application sent" : "Request sent");
+    setWallet("");
+    setMessage("");
+    close();
+  }
 
-    setProcessing("");
-  };
+  async function cancel(kind: "application" | "request") {
+    const ok = await confirm({
+      title: kind === "application" ? "Withdraw your application?" : "Cancel your request?",
+      description:
+        kind === "application"
+          ? "The reviewers will not see it any more. You can apply again later."
+          : "You stay an author and can keep publishing.",
+      confirmLabel: kind === "application" ? "Withdraw application" : "Cancel request",
+      tone: "primary",
+    });
+    if (!ok) return;
+    setBusy("cancel");
+    const res = await postApiJson<{ author: userDataType["author"] }>(routes.ticket.author.cancel);
+    setBusy("");
+    if (res.error || !res.author) return notify.error(res.errorMessage || "We could not cancel that. Try again.");
+    dispatch(setUserAuthor(res.author));
+    notify.success(kind === "application" ? "Application withdrawn" : "Request cancelled");
+  }
 
-  const cancelAuthorTicket = async () => {
-    if (processing) return toast.error("Please wait for the current process.");
-    if (status === "approved") return toast.error("You are already an author.");
-    if (status === "in-active")
-      return toast.error("You do not have an active author ticket.");
-    if (status === "rejected")
-      return toast.error("Your previous author request has been rejected.");
-
-    try {
-      setProcessing("canceling-author-ticket");
-
-      const response = await postApiJson(routes.ticket.author.cancel);
-      if (response.error || !response.author) {
-        console.error(response);
-        toast.error(response.errorMessage || "Failed to cancel author ticket.");
-      } else {
-        dispatch(setUserAuthor(response.author));
-        toast.success("Author ticket cancel successfully.");
-      }
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to cancel author ticket.");
-    }
-
-    setProcessing("");
-  };
+  const viewTicket = ticketID ? (
+    <Button variant="ghost" leftIcon={<FileTextIcon />} onClick={openTicket}>
+      View application
+    </Button>
+  ) : null;
 
   return (
-    <div className="w-full">
-      <p className="block sm:hidden pb-2 text-right">
-        {status === "approved"
-          ? "You are an author"
-          : showForm
-          ? "You do not yet have an author account with us. Please fill out the submission form below for consideration."
-          : "You are not an author"}
-      </p>
-      <div className="flex items-center gap-2.5 max-sm:justify-end">
-        <p className="flex-1 max-sm:hidden">
-          {status === "approved"
-            ? "You are an author"
-            : showForm
-            ? "You do not yet have an author account with us. Please fill out the submission form below for consideration."
-            : "You are not an author"}
-        </p>
-        {status === "pending-approval" || status === "pending-removal" ? (
-          <button
-            onClick={cancelAuthorTicket}
-            disabled={!!processing}
-            className="bg-highlight hover:bg-highlight-dark text-sm sm:text-base py-2 px-4 rounded-[10px] flex items-center gap-1.5 justify-center"
-          >
-            {status === "pending-approval"
-              ? "Cancel Pending Approval"
-              : "Cancel Pending Removal"}
-            {processing === "canceling-author-ticket" && (
-              <ClipLoader color="#fff" size={18} />
-            )}
-          </button>
-        ) : !showForm ? (
-          <button
-            onClick={() => setShowForm(true)}
-            disabled={!!processing || status === "rejected"}
-            className={
-              "text-sm sm:text-base py-2 px-4 rounded-[10px] " +
-              (status === "rejected"
-                ? "bg-bad-red"
-                : "bg-highlight hover:bg-highlight-dark")
-            }
-          >
-            {status === "approved"
-              ? "Revoke Authorship"
-              : status === "rejected"
-              ? "Rejected"
-              : "Become an Author"}
-          </button>
-        ) : (
-          <button
-            onClick={() => setShowForm(false)}
-            disabled={!!processing}
-            className="bg-bad-red/20 hover:rotate-270 transition-transform duration-300 w-10 h-10 flex items-center justify-center rounded-full"
-          >
-            <FaTimes />
-          </button>
+    <ProfileSection id="author" title="Publishing" description="Authors can list books for readers to borrow and buy.">
+      <div className="flex max-w-xl flex-col gap-5">
+        {status === "in-active" && mode !== "apply" && (
+          <div className="flex flex-col items-start gap-4">
+            <p className="text-ink-2">
+              You are a reader. Apply to publish and a librarian will review your application. Approved authors get an author desk for uploading books, managing copies and tracking reviews. Payouts go to a Solana USDC wallet.
+            </p>
+            <Button leftIcon={<PenNibIcon />} onClick={() => setMode("apply")}>
+              Apply to publish
+            </Button>
+          </div>
         )}
-        {ticketID && (
-          <button
-            title="View Current Author Ticket"
-            onClick={() =>
-              dispatch(setModal({ active: true, type: "author-ticket" }))
-            }
-            disabled={!!processing}
-            className="w-10 h-10 flex items-center justify-center bg-white/10 rounded-full hover:bg-white/30"
-          >
-            <FaInfo />
-          </button>
+
+        {status === "pending-approval" && (
+          <div className="flex flex-col items-start gap-4">
+            <StatusBadge status="pending" />
+            <p className="text-ink">Your application is with our reviewers.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {viewTicket}
+              <Button variant="secondary" loading={busy === "cancel"} loadingText="Withdrawing…" onClick={() => cancel("application")}>
+                Withdraw application
+              </Button>
+            </div>
+          </div>
         )}
-      </div>
-      {showForm && (
-        <form onSubmit={formHandler} className="mt-2 flex flex-col gap-1.5">
-          {status === "in-active" && (
-            <input
-              type="text"
-              placeholder="Solana USDC Wallet Address"
-              readOnly={!!processing}
-              value={wallet}
-              onChange={(e) => setWallet(e.target.value)}
-              className="bg-white/20 px-5 py-3.5 w-full rounded-xl"
-            />
+
+        {status === "approved" && mode !== "remove" && (
+          <div className="flex flex-col items-start gap-4">
+            <StatusBadge status="approved" />
+            <p className="text-ink">You are an author.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild rightIcon={<ArrowRightIcon />}>
+                <Link href="/author">Go to the author desk</Link>
+              </Button>
+              <Button variant="ghost" onClick={() => setMode("remove")}>
+                Stop publishing…
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {status === "pending-removal" && (
+          <div className="flex flex-col items-start gap-4">
+            <StatusBadge status="pending" />
+            <p className="text-ink">Your request to stop publishing is with our reviewers. You can keep using the author desk until it is approved.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {viewTicket}
+              <Button variant="secondary" loading={busy === "cancel"} loadingText="Cancelling…" onClick={() => cancel("request")}>
+                Cancel request
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {status === "rejected" && (
+          <div className="flex flex-col items-start gap-4">
+            <Callout tone="stamp" title="Your application was not approved" className="w-full">
+              {feedback ? <>Reviewer feedback: {feedback}</> : "You cannot apply to publish again."}
+            </Callout>
+            {viewTicket}
+          </div>
+        )}
+
+        <AnimatePresence initial={false}>
+          {mode && (status === "in-active" || status === "approved") && (
+            <motion.form
+              key={mode}
+              onSubmit={submit}
+              noValidate
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: dur[3], ease: ease.out }}
+              className="flex flex-col gap-5 rounded-control border border-line bg-paper p-5"
+            >
+              <h3 className="font-display text-h3 text-ink">{mode === "apply" ? "Apply to publish" : "Stop publishing"}</h3>
+              {errors.form && (
+                <Callout tone="stamp" role="alert">
+                  {errors.form}
+                </Callout>
+              )}
+              {mode === "apply" && (
+                <Field label="Solana wallet address" error={errors.wallet} hint="A Solana wallet that can receive USDC.">
+                  <Input value={wallet} onChange={(e) => setWallet(e.target.value)} disabled={busy === "create"} autoComplete="off" spellCheck={false} />
+                </Field>
+              )}
+              <Field
+                label={mode === "apply" ? "Message for the reviewers" : "Why are you stepping back?"}
+                error={errors.message}
+                hint={mode === "apply" ? "Tell us about finished or in-progress books you would like to host." : "Your books stay in the catalogue until a librarian handles your request."}
+              >
+                <Textarea rows={5} value={message} onChange={(e) => setMessage(e.target.value)} disabled={busy === "create"} />
+              </Field>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="submit" loading={busy === "create"} loadingText="Sending…">
+                  {mode === "apply" ? "Send application" : "Send request"}
+                </Button>
+                <Button type="button" variant="ghost" onClick={close} disabled={busy === "create"}>
+                  Cancel
+                </Button>
+              </div>
+            </motion.form>
           )}
-          <textarea
-            placeholder="Do you have any finished books that you would like to host on our site? Please tell us about any in-progress or completed works you think might be a good fit for our site."
-            value={messageForReviewer}
-            onChange={(e) => setMessageForReviewer(e.target.value)}
-            readOnly={!!processing}
-            rows={5}
-            className="bg-white/20 px-5 py-3.5 w-full rounded-xl overflow-auto"
-          />
-          <button
-            type="submit"
-            disabled={!!processing}
-            className="bg-highlight hover:bg-highlight-dark text-sm sm:text-base py-3 px-4 rounded-xl flex items-center justify-center gap-1.5"
-          >
-            Create Ticket
-            {processing === "creating-author-ticket" && (
-              <ClipLoader color="#fff" size={18} />
-            )}
-          </button>
-        </form>
-      )}
-    </div>
+        </AnimatePresence>
+      </div>
+    </ProfileSection>
   );
 };
+
 export default AuthorStatus;

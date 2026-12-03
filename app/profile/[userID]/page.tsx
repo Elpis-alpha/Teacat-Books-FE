@@ -1,43 +1,46 @@
-import { getApiJson } from "@/source/api";
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import { getApiJson } from "@/source/api";
 import routes from "@/source/api/routes";
-import {
-  ErrorPage,
-  NormalPage,
-} from "@/source/components/reusable/SimplePages";
+import PublicProfilePage, { type PublicUser } from "@/source/components/profile/PublicProfilePage";
+import type { BookCardBook } from "@/source/components/ui";
 import { tokenCookieName } from "@/source/config";
-import PublicProfilePage from "@/source/components/profile/PublicProfilePage";
 
-export default async function Home({
-  params,
-}: {
-  params: Promise<{ userID: string }>;
-}) {
-  const cookieStore = await cookies();
-  const myCookie = cookieStore.get(tokenCookieName);
+type Params = { params: Promise<{ userID: string }> };
 
+const loadUser = cache(async (userID: string) => {
+  if (!/^[a-f0-9]{24}$/i.test(userID)) return null;
+  const token = (await cookies()).get(tokenCookieName)?.value;
+  const res = await getApiJson<{ user: PublicUser }>(routes.user.one(userID), token);
+  return res.error || !res.user?.id ? null : res.user;
+});
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const user = await loadUser((await params).userID);
+  if (!user) return { title: "Reader not found", robots: { index: false } };
+  return {
+    title: user.name,
+    description: user.bio ? user.bio.slice(0, 160) : `${user.name} on Teacat Books.`,
+  };
+}
+
+export default async function Page({ params }: Params) {
   const { userID } = await params;
-  if (!userID || userID.length !== 24) {
-    return (
-      <ErrorPage message="Invalid User" returnLink="/" returnText="go home" />
-    );
-  }
+  const user = await loadUser(userID);
+  if (!user) notFound();
 
-  const response = await getApiJson(routes.user.one(userID), myCookie?.value);
-  if (response.error || !response.user || !response.user?.id) {
-    console.error(response);
-    return (
-      <ErrorPage
-        message={response.errorMessage || "User not found"}
-        returnLink="/"
-        returnText="go home"
-      />
+  let books: BookCardBook[] = [];
+  let bookCount = 0;
+  if (user.isAuthor) {
+    const res = await getApiJson<{ books: BookCardBook[]; count: number }>(
+      routes.book.list({ limit: 12, skip: 0, sort: "createdAt:desc", author: user.id }),
     );
+    if (!res.error) {
+      books = res.books ?? [];
+      bookCount = res.count ?? books.length;
+    }
   }
-
-  return (
-    <NormalPage useStart usePhysicalNavBar>
-      <PublicProfilePage user={response.user} />
-    </NormalPage>
-  );
+  return <PublicProfilePage user={user} books={books} bookCount={bookCount} />;
 }

@@ -1,244 +1,230 @@
 "use client";
-
-import { useEffect, useMemo, useRef, useState } from "react";
-import PaginatedItems from "../reusable/PaginatedItems";
-import { getApiJson } from "@/source/api";
+import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { getApiJson, unwrap } from "@/source/api";
 import routes from "@/source/api/routes";
-import { MyBookPageData } from "@/source/types/states";
-import BoughtBook, { BoughtBookSkeleton } from "./BoughtBook";
-import BorrowedBook, { BorrowedBookSkeleton } from "./BorrowedBook";
-import toast from "react-hot-toast";
+import BorrowHistory from "@/source/components/mybooks/BorrowHistory";
+import { LibraryCard } from "@/source/components/mybooks/LibraryCard";
+import type { LoanData, MeResponse, MineResponse, OwnedItem } from "@/source/components/mybooks/types";
+import {
+  BlankSlip,
+  Button,
+  Callout,
+  EmptyShelf,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  PageShell,
+  Pagination,
+  Section,
+  Shelf,
+} from "@/source/components/ui";
+import { cn } from "@/source/lib/cn";
+import { formatDate, pluralize } from "@/source/lib/format";
+import { usePaginated } from "@/source/lib/hooks";
+import { dur, ease } from "@/source/lib/motion";
 import { useAppSelector } from "@/source/store/hooks";
+import BorrowedBook, { BorrowedBookSkeleton } from "./BorrowedBook";
+import BoughtBook, { BoughtBookSkeleton } from "./BoughtBook";
+
+const LIBRARY_PAGE_SIZE = 12;
+
+type LoanState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; loan: LoanData | null };
 
 const MyBooksPage = () => {
-  const [processing, setProcessing] = useState("" as "returning" | "");
+  const user = useAppSelector((s) => s.user.data);
+  const updateMyBooks = useAppSelector((s) => s.ui.updateMyBooks);
+  const [bump, setBump] = useState(0);
+  const refreshKey = updateMyBooks + bump;
 
-  const [data, setData] = useState({
-    available: "none" as "none" | "all" | "borrowed",
-    loading: "all" as "all" | "bought" | "none",
-    error: "Failed to fetch your books",
-    mine: null as MyBookPageData | null,
+  // The current loan.
+  const [loanState, setLoanState] = useState<LoanState>({ status: "loading" });
+  const [loanVersion, setLoanVersion] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setLoanState((s) => (s.status === "ready" ? s : { status: "loading" }));
+    getApiJson<MineResponse>(routes.book.mine(1, 0, "createdAt:desc", false)).then((res) => {
+      if (!live) return;
+      if (res.error || !res.books) {
+        setLoanState({
+          status: "error",
+          message: res.errorMessage || "We could not load your loan. Try again in a moment.",
+        });
+      } else {
+        setLoanState({ status: "ready", loan: res.books.borrowed ?? null });
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [refreshKey, loanVersion]);
+
+  // Library card numbers and cooldown.
+  const [me, setMe] = useState<MeResponse | null>(null);
+  const [meLoading, setMeLoading] = useState(true);
+  useEffect(() => {
+    let live = true;
+    getApiJson<MeResponse>(routes.user.me).then((res) => {
+      if (!live) return;
+      if (!res.error && res.user) setMe(res as MeResponse);
+      setMeLoading(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, [refreshKey]);
+
+  // The shelf of owned books.
+  const library = usePaginated<OwnedItem, MineResponse>({
+    pageSize: LIBRARY_PAGE_SIZE,
+    deps: [refreshKey],
+    fetcher: async ({ limit, skip }) => {
+      const res = unwrap(await getApiJson<MineResponse>(routes.book.mine(limit, skip, "createdAt:desc", true)));
+      return { items: res.books?.bought ?? [], total: res.count ?? 0, meta: res };
+    },
   });
 
-  // pagination logic
-  const _page = useRef(0);
-  const [count, setCount] = useState(0);
-  const [resetPagination, setResetPagination] = useState(false);
-  useEffect(() => {
-    if (resetPagination) setResetPagination(false);
-  }, [resetPagination]);
+  const onReturned = useCallback(() => {
+    setLoanState({ status: "ready", loan: null });
+    setBump((n) => n + 1);
+  }, []);
 
-  const updateMyBooks = useAppSelector((store) => store.ui.updateMyBooks);
-  const previousChaged = useRef(updateMyBooks - 1);
-
-  useEffect(() => {
-    const fetchMyBooks = async () => {
-      setData({
-        available: "none",
-        loading: "all",
-        error: "Failed to fetch your books",
-        mine: null,
-      });
-
-      try {
-        const response = await getApiJson(
-          routes.book.mine(limit, 0, "createdAt:desc", false)
-        );
-        if (response.error || !response.books) {
-          setData({
-            available: "none",
-            loading: "none",
-            error: response.errorMessage || "Failed to fetch your books",
-            mine: null,
-          });
-        } else {
-          setData({
-            available: "all",
-            loading: "none",
-            error: "",
-            mine: response.books,
-          });
-
-          if (typeof response.count === "number") {
-            setCount(response.count);
-          }
-        }
-      } catch (e) {
-        console.error(e);
-        setData({
-          available: "none",
-          loading: "none",
-          error: "Failed to fetch your books",
-          mine: null,
-        });
-      }
-    };
-
-    if (previousChaged.current !== updateMyBooks) {
-      previousChaged.current = updateMyBooks;
-      fetchMyBooks();
-    }
-  }, [updateMyBooks]);
-
-  const fetchMyBooks = async (page: number, all: boolean) => {
-    if (data.loading !== "none")
-      return toast.error("Please wait for the current request to finish.");
-
-    setData((p) => ({
-      available: all ? "all" : "borrowed",
-      loading: all ? "all" : "bought",
-      error: "Failed to fetch your books",
-      mine: all
-        ? null
-        : {
-            borrowed: p.mine?.borrowed || null,
-            bought: [],
-          },
-    }));
-
-    try {
-      const response = await getApiJson(
-        routes.book.mine(limit, page * limit, "createdAt:desc", !all)
-      );
-      if (response.error || !response.books) {
-        setData((p) => ({
-          available: all ? "all" : "borrowed",
-          loading: "none",
-          error: response.errorMessage || "Failed to fetch your books",
-          mine: all
-            ? null
-            : {
-                borrowed: p.mine?.borrowed || null,
-                bought: [],
-              },
-        }));
-      } else {
-        setData((p) => ({
-          available: "all",
-          loading: "none",
-          error: "",
-          mine: all
-            ? response.books
-            : {
-                borrowed: p.mine?.borrowed || null,
-                bought: response?.books?.bought || [],
-              },
-        }));
-
-        _page.current = page;
-        if (typeof response.count === "number") {
-          setCount(response.count);
-        }
-      }
-    } catch (e) {
-      console.error(e);
-      setData((p) => ({
-        available: all ? "all" : "borrowed",
-        loading: "none",
-        error: "Failed to fetch your books",
-        mine: all
-          ? null
-          : {
-              borrowed: p.mine?.borrowed || null,
-              bought: [],
-            },
-      }));
-    }
-  };
-
-  const { borrowedLoading, boughtLoading, borrowedAvailable, boughtAvailable } =
-    useMemo(() => {
-      return {
-        borrowedLoading: data.loading === "all",
-        boughtLoading: data.loading === "bought" || data.loading === "all",
-        borrowedAvailable:
-          data.available === "all" || data.available === "borrowed",
-        boughtAvailable: data.available === "all",
-      };
-    }, [data.loading, data.available]);
+  const loan = loanState.status === "ready" ? loanState.loan : null;
+  const lockdown = me?.user?.borrowLockdownEndsAt ? new Date(me.user.borrowLockdownEndsAt) : null;
+  const onCooldown = !!lockdown && lockdown.getTime() > Date.now();
 
   return (
-    <div className="w-full px-6 md:px-10 xl:px-16 py-4 sm:py-10 text-base sm:text-xl flex-1 flex flex-col font-proxima">
-      <div className="max-w-[1640px] w-full flex-1 flex flex-col items-center justify-center gap-5 sm:gap-10 mx-auto">
-        <h2 className="w-full font-proxima font-bold text-xl sm:text-4xl">
-          Borrowed Book
-        </h2>
-        <div className="w-full">
-          {borrowedLoading ? (
-            <div className="w-full">
-              <BorrowedBookSkeleton />
-            </div>
-          ) : borrowedAvailable && data.mine ? (
-            !data.mine.borrowed ? (
-              <div className="w-full items-center justify-center flex p-5">
-                <p>You have not borrowed any book</p>
-              </div>
-            ) : (
-              <div className="w-full ">
-                <BorrowedBook
-                  refetch={() => fetchMyBooks(_page.current, true)}
-                  book={data.mine.borrowed.book}
-                  copy={data.mine.borrowed.copy}
-                  setProcessing={(x) => setProcessing(x)}
-                  disabled={data.loading !== "none" || !!processing}
-                />
-              </div>
-            )
-          ) : (
-            <div className="w-full items-center justify-center flex p-5">
-              <p>{data.error || "An Error Occured"}</p>
-            </div>
-          )}
-        </div>
-        <h2 className="w-full font-proxima font-bold text-xl sm:text-4xl mt-5 sm:mt-10">
-          Purchased Books
-        </h2>
-        <div className="w-full flex-1">
-          {boughtLoading ? (
-            <div className="w-full flex flex-col gap-4 sm:gap-6">
-              {Array(limit)
-                .fill("")
-                .map((_, i) => (
-                  <BoughtBookSkeleton key={"limit-kldjldsf-=-" + i} />
-                ))}
-            </div>
-          ) : boughtAvailable && data.mine ? (
-            data.mine.bought.length === 0 ? (
-              <div className="w-full items-center justify-center flex p-5">
-                <p>You have not bought any book.</p>
-              </div>
-            ) : (
-              <div className="w-full flex flex-col gap-4 sm:gap-6">
-                {data.mine.bought.map((item) => (
-                  <BoughtBook
-                    key={item.bought._id}
-                    book={item.book}
-                    bought={item.bought}
-                    epubURL={item.epubURL}
-                    disabled={data.loading !== "none" || !!processing}
-                  />
-                ))}
-              </div>
-            )
-          ) : (
-            <div className="w-full items-center justify-center flex p-5">
-              <p>{data.error || "An Error Occured"}</p>
-            </div>
-          )}
-        </div>
-        <div className="w-full ">
-          <PaginatedItems
-            count={count}
-            itemsPerPage={limit}
-            pageChange={(x) => fetchMyBooks(x, false)}
-            reset={resetPagination}
-            disabled={data.loading !== "none" || !!processing}
-          />
-        </div>
+    <PageShell>
+      <PageHeader title="My books" description="Your library card, your loan and the books you own." />
+
+      <div className="mt-8 md:mt-10">
+        <LibraryCard
+          name={user?.name ?? ""}
+          avatar={user?.avatar}
+          me={me}
+          loading={meLoading}
+          onLoan={loanState.status === "ready" ? (loan ? 1 : 0) : undefined}
+        />
       </div>
-    </div>
+
+      <Section title="On loan" spacing="compact" id="on-loan">
+        {loanState.status === "loading" && <BorrowedBookSkeleton />}
+        {loanState.status === "error" && (
+          <ErrorState
+            title="We could not load your loan."
+            description={loanState.message}
+            onRetry={() => setLoanVersion((n) => n + 1)}
+          />
+        )}
+        {loanState.status === "ready" && (
+          <AnimatePresence initial={false} mode="wait">
+            {loan ? (
+              <motion.div
+                key={loan.copy._id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, height: 0, marginBottom: 0 }}
+                transition={{ duration: dur[3], ease: ease.out }}
+                style={{ overflow: "hidden", padding: "0 2px 2px" }}
+              >
+                <BorrowedBook loan={loan} onReturned={onReturned} />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="empty"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: dur[3], ease: ease.out }}
+                className="flex flex-col gap-4"
+              >
+                {onCooldown && lockdown && (
+                  <Callout tone="tea" title="Borrowing is paused">
+                    You can borrow again on {formatDate(lockdown)}.
+                  </Callout>
+                )}
+                <EmptyState
+                  illustration={<BlankSlip />}
+                  title="Nothing on loan."
+                  description="You can borrow one book at a time, free for 14 days."
+                  action={
+                    <Button asChild>
+                      <Link href="/books">Browse the catalogue</Link>
+                    </Button>
+                  }
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        )}
+      </Section>
+
+      <Section
+        title="Your library"
+        spacing="compact"
+        id="library"
+       
+        actions={
+          library.total > 0 ? (
+            <p className="text-sm text-ink-2 tabular-nums">{pluralize(library.total, "book")}</p>
+          ) : undefined
+        }
+      >
+        {library.status === "loading" && (
+          <div aria-busy="true" className="flex flex-wrap gap-x-7 gap-y-10 px-3.5">
+            <span className="sr-only">Loading your library</span>
+            {Array.from({ length: 6 }, (_, i) => (
+              <BoughtBookSkeleton key={i} />
+            ))}
+          </div>
+        )}
+        {library.status === "error" && (
+          <ErrorState
+            title="We could not load your library."
+            description={library.error ?? undefined}
+            onRetry={library.refetch}
+          />
+        )}
+        {library.status === "empty" && (
+          <EmptyState
+            illustration={<EmptyShelf />}
+            title="Your shelf is empty."
+            description="Books you buy live here."
+            action={
+              <Button asChild>
+                <Link href="/books">Browse the catalogue</Link>
+              </Button>
+            }
+          />
+        )}
+        {library.status === "ready" && (
+          <div className="flex flex-col gap-10">
+            <div className={cn("transition-opacity duration-(--dur-2)", library.isRefreshing && "opacity-60")}>
+              <Shelf mode="wrap" rowGap={44}>
+                {library.items.map((item) => (
+                  <BoughtBook key={item.bought._id} item={item} />
+                ))}
+              </Shelf>
+            </div>
+            <Pagination
+              page={library.page}
+              pageCount={library.pageCount}
+              onPageChange={library.setPage}
+              disabled={library.isRefreshing}
+              aria-label="Library pages"
+            />
+          </div>
+        )}
+      </Section>
+
+      <Section title="Borrowing history" spacing="compact" id="history">
+        <BorrowHistory refreshKey={refreshKey} />
+      </Section>
+    </PageShell>
   );
 };
 
 export default MyBooksPage;
-const limit = 5;

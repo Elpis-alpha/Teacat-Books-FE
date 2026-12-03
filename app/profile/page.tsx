@@ -1,14 +1,16 @@
-"use client";
+import type { Metadata } from "next";
 import ProfilePage from "@/source/components/profile/ProfilePage";
 import UserProvider from "@/source/components/providers/UserProvider";
-import { NormalPage } from "@/source/components/reusable/SimplePages";
 
-export default function Home() {
+export const metadata: Metadata = {
+  title: "Your profile",
+  robots: { index: false },
+};
+
+export default function Page() {
   return (
-    <UserProvider>
-      <NormalPage useStart usePhysicalNavBar>
-        <ProfilePage />
-      </NormalPage>
+    <UserProvider skeleton="form">
+      <ProfilePage />
     </UserProvider>
   );
 }

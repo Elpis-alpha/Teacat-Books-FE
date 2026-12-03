@@ -1,10 +1,17 @@
-import { NormalPage } from "@/source/components/reusable/SimplePages";
+import type { Metadata } from "next";
+import { Suspense } from "react";
 import SignInModal from "@/source/components/signin/SignInModal";
 
-export default function Home() {
+export const metadata: Metadata = {
+  title: "Sign in",
+  description: "Sign in to Teacat Books or create an account.",
+  robots: { index: false },
+};
+
+export default function Page() {
   return (
-    <NormalPage useStart>
+    <Suspense fallback={null}>
       <SignInModal />
-    </NormalPage>
+    </Suspense>
   );
 }

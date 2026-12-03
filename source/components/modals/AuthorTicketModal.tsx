@@ -1,189 +1,93 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import ModalOverflow from "./ModalOverflow";
-import { useAppDispatch, useAppSelector } from "@/source/store/hooks";
-import { animateModal } from "@/source/helpers/gsap.config";
-import { setModal } from "@/source/store/slice/UIslice";
-import { AuthorTicket } from "@/source/types/states";
+"use client";
+import { useCallback, useEffect, useState } from "react";
 import { getApiJson } from "@/source/api";
 import routes from "@/source/api/routes";
-import { FaTimes } from "react-icons/fa";
-import gsap from "gsap";
-import { ClipLoader } from "react-spinners";
-import { format } from "date-fns";
+import {
+  Button,
+  DataList,
+  ErrorState,
+  ModalShell,
+  Skeleton,
+  StatusBadge,
+  TextSkeleton,
+  useModalSlot,
+} from "@/source/components/ui";
+import { formatDate, formatDateTime } from "@/source/lib/format";
+import { useAppSelector } from "@/source/store/hooks";
+import type { AuthorTicket } from "@/source/types/states";
 
-const AuthorTicketModal = () => {
-  const dispatch = useAppDispatch();
-  const { modal } = useAppSelector((state) => state.ui);
-  const { data: userData } = useAppSelector((state) => state.user);
+type State =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; ticket: AuthorTicket & { ticketNumber?: number } };
 
-  const mainRef = useRef<HTMLDivElement>(null);
-  const hasAnimated = useRef(false);
+/** Read-only view of the reader's current author ticket. */
+export default function AuthorTicketModal() {
+  const { close } = useModalSlot();
+  const profileWallet = useAppSelector((s) => s.user.data?.author?.wallet);
+  const [state, setState] = useState<State>({ status: "loading" });
 
-  useLayoutEffect(() => {
-    if (!modal.active || modal.type !== "author-ticket") {
-      hasAnimated.current = false;
-      return;
+  const load = useCallback(async () => {
+    setState({ status: "loading" });
+    const res = await getApiJson<{ ticket: AuthorTicket }>(routes.ticket.author.myTicket);
+    if (res.error || !res.ticket) {
+      return setState({ status: "error", message: res.errorMessage || "We could not load your application." });
     }
-    if (hasAnimated.current) return;
-    if (!mainRef.current) return;
+    setState({ status: "ready", ticket: res.ticket });
+  }, []);
 
-    hasAnimated.current = true;
-    gsap.fromTo(mainRef.current, animateModal.in.from, animateModal.in.to);
-  }, [modal]);
-
-  const exitWithAnimation = () => {
-    if (!mainRef.current) return;
-
-    gsap.to(mainRef.current, {
-      ...animateModal.out,
-      onComplete: () => {
-        hasFetchedBefore.current = false;
-        setTicket({
-          status: "loading",
-          error: "Failed to fetch ticket",
-          data: null,
-        });
-        dispatch(setModal({ active: false }));
-      },
-    });
-  };
-
-  const [ticket, setTicket] = useState<{
-    status: "loading" | "error" | "success";
-    error: string;
-    data?: AuthorTicket | null;
-  }>({
-    status: "loading",
-    error: "Failed to fetch ticket",
-    data: null,
-  });
-
-  const hasFetchedBefore = useRef(false);
   useEffect(() => {
-    const fetchTicket = async () => {
-      setTicket((p) => ({ ...p, status: "loading", data: null }));
+    load();
+  }, [load]);
 
-      try {
-        const response = await getApiJson(routes.ticket.author.myTicket);
-        if (response.error || !response.ticket) {
-          console.error(response);
-          setTicket({
-            status: "error",
-            error: response.errorMessage || "Failed to fetch ticket",
-          });
-        } else {
-          setTicket({
-            status: "success",
-            data: response.ticket,
-            error: "All is good",
-          });
-        }
-      } catch (error) {
-        console.error(error);
-      }
-    };
-
-    if (
-      modal.active &&
-      modal.type === "author-ticket" &&
-      !hasFetchedBefore.current
-    ) {
-      hasFetchedBefore.current = true;
-      fetchTicket();
-    }
-  }, [modal]);
-
-  if (!modal.active) return <></>;
-  if (modal.type !== "author-ticket") return <></>;
+  const t = state.status === "ready" ? state.ticket : null;
+  const removal = t?.action === "remove-author";
 
   return (
-    <div className="fixed left-0 right-0 bottom-0 top-[0px] bg-[#DBDBDB]/[0.01] backdrop-blur-[10px] z-[90] flex justify-center p-5">
-      <div
-        ref={mainRef}
-        className="gsap-init m-auto w-full max-w-[458px] rounded-[24px] bg-sub-bg shadow-lg py-8 pl-6 pr-3"
-      >
-        {ticket.data && ticket.status === "success" ? (
-          <div className="pr-3 overflow-auto max-h-[70vh] text-lg">
-            <div className="">
-              <p></p>
-              <p className="font-bold">
-                {ticket.data.action === "become-author"
-                  ? "Become an author"
-                  : "Remove Authorship"}
-              </p>
-              <p className="text-sm ">
-                Status:{" "}
-                {ticket.data.status === "pending"
-                  ? "Pending approval"
-                  : ticket.data.status === "approved"
-                  ? "Approved"
-                  : ticket.data.status === "rejected"
-                  ? "Rejected"
-                  : "Cancelled"}
+    <ModalShell
+      title={t ? (removal ? "Your request to stop publishing" : "Your author application") : "Your author application"}
+      description={t?.createdAt ? `Sent ${formatDate(t.createdAt)}` : undefined}
+      footer={
+        <Button variant="secondary" onClick={close}>
+          Close
+        </Button>
+      }
+    >
+      {state.status === "loading" && (
+        <div aria-busy="true" className="flex flex-col gap-4">
+          <span className="sr-only">Loading your application</span>
+          <Skeleton className="h-6 w-24 rounded-full" />
+          <TextSkeleton lines={4} />
+        </div>
+      )}
+      {state.status === "error" && <ErrorState compact title="We could not load your application." description={state.message} onRetry={load} />}
+      {t && (
+        <div className="flex flex-col gap-5">
+          <DataList
+            items={[
+              { label: "Type", value: removal ? "Stop publishing" : "Become an author" },
+              { label: "Status", value: <StatusBadge status={t.status} size="md" /> },
+              { label: "Submitted", value: formatDateTime(t.createdAt) },
+              { label: "Wallet", value: <span className="break-all font-mono text-sm">{t.wallet || profileWallet}</span>, hidden: !(t.wallet || profileWallet) },
+              { label: "Reviewed", value: t.dateReviewed ? formatDateTime(t.dateReviewed) : "", hidden: !t.dateReviewed },
+            ]}
+          />
+          <div className="flex flex-col gap-1.5">
+            <p className="text-sm font-semibold text-ink">Your message</p>
+            <p className="whitespace-pre-wrap rounded-control bg-paper-sunk px-4 py-3 font-reading text-read text-ink">
+              {t.messageForReviewer || "No message."}
+            </p>
+          </div>
+          {t.reviewerFeedback && (
+            <div className="flex flex-col gap-1.5">
+              <p className="text-sm font-semibold text-ink">Reviewer feedback</p>
+              <p className="whitespace-pre-wrap rounded-control border border-line px-4 py-3 font-reading text-read text-ink">
+                {t.reviewerFeedback}
               </p>
             </div>
-            <div className="pt-4">
-              <p className="font-bold">Message for reviewer</p>
-              <p className="text-sm">{ticket.data.messageForReviewer}</p>
-            </div>
-            <div className="pt-4">
-              <p className="font-bold">Date requested</p>
-              <p className="text-sm">
-                {format(new Date(ticket.data.createdAt), "PPPP")}
-              </p>
-            </div>
-            {ticket.data.wallet ? (
-              <div className="pt-4">
-                <p className="font-bold">
-                  Wallet{" "}
-                  <span className="text-xs font-normal">(from ticket)</span>
-                </p>
-                <p className="text-sm">{ticket.data.wallet}</p>
-              </div>
-            ) : userData?.author?.wallet ? (
-              <div className="pt-4">
-                <p className="font-bold">
-                  Wallet{" "}
-                  <span className="text-xs font-normal">(from profile)</span>
-                </p>
-                <p className="text-sm">{userData.author.wallet}</p>
-              </div>
-            ) : null}
-            {ticket.data.reviewerFeedback && (
-              <div className="pt-4">
-                <p className="font-bold">Reviewer feedback</p>
-                <p className="text-sm">{ticket.data.reviewerFeedback}</p>
-              </div>
-            )}
-            {ticket.data.dateReviewed && (
-              <div className="pt-4">
-                <p className="font-bold">Date reviewed</p>
-                <p className="text-sm">
-                  {format(new Date(ticket.data.dateReviewed), "PPPP")}
-                </p>
-              </div>
-            )}
-          </div>
-        ) : ticket.status === "loading" ? (
-          <div className="w-full flex justify-center items-center p-5">
-            <ClipLoader color="#fff" size={18} />
-          </div>
-        ) : (
-          <div className="w-full flex flex-col justify-center items-center p-5">
-            <p>{ticket.error}</p>
-          </div>
-        )}
-
-        <button
-          onClick={() => exitWithAnimation()}
-          className="absolute shake top-4 right-4 text-2xl"
-        >
-          <FaTimes />
-        </button>
-      </div>
-      <ModalOverflow />
-    </div>
+          )}
+        </div>
+      )}
+    </ModalShell>
   );
-};
-
-export default AuthorTicketModal;
+}

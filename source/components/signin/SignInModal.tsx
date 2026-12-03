@@ -1,535 +1,294 @@
 "use client";
-import { images } from "@/source/config";
-import BigImage from "../reusable/BigImage";
-import { FormEventHandler, useEffect, useRef, useState } from "react";
-import {
-  FaEnvelope,
-  FaEye,
-  FaEyeSlash,
-  FaLock,
-  FaLockOpen,
-  FaRedoAlt,
-  FaTimes,
-} from "react-icons/fa";
+import { ArrowLeftIcon, DiscordLogoIcon, GoogleLogoIcon, XLogoIcon } from "@phosphor-icons/react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { ClipLoader } from "react-spinners";
-import toast from "react-hot-toast";
-import { isEmail } from "validator";
-import { getOauthToken, openWithPost } from "@/source/helpers";
-import routes from "@/source/api/routes";
-import { useAppDispatch } from "@/source/store/hooks";
-import { setUserData, setUserLoading } from "@/source/store/slice/userSlice";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { postApiJson } from "@/source/api";
 import { saveToken } from "@/source/api/misc";
-import { useRouter } from "next/navigation";
-import SafeImage from "../reusable/SafeImage";
+import routes from "@/source/api/routes";
+import { Button, Callout, Field, Input, PasswordInput } from "@/source/components/ui";
+import { useUser } from "@/source/lib/auth";
+import { dur, ease } from "@/source/lib/motion";
+import { notify } from "@/source/lib/notify";
+import { useAppDispatch } from "@/source/store/hooks";
+import { setUserData } from "@/source/store/slice/userSlice";
+import { CodeInput } from "./CodeInput";
+import { AuthLegalLine, AuthLayout } from "./AuthLayout";
+import { EMAIL_ERROR, EMAIL_RE, OTP_RESEND_SECONDS, safeNext, slideVariants, useCountdown } from "./shared";
+import { makeOAuthToken, OAuthProvider, POPUP_BLOCKED_MESSAGE, useOAuthPopup } from "./useOAuthPopup";
+
+type Busy = "" | "send" | "resend" | "verify" | OAuthProvider;
+
+const PROVIDERS: { id: OAuthProvider; label: string; icon: React.ReactNode; start: string; login: string }[] = [
+  { id: "google", label: "Continue with Google", icon: <GoogleLogoIcon weight="bold" />, start: routes.oauth.google, login: routes.oauth.googleLogin },
+  { id: "twitter", label: "Continue with X", icon: <XLogoIcon weight="bold" />, start: routes.oauth.twitter, login: routes.oauth.twitterLogin },
+  { id: "discord", label: "Continue with Discord", icon: <DiscordLogoIcon weight="bold" />, start: routes.oauth.discord, login: routes.oauth.discordLogin },
+];
 
 const SignInModal = () => {
   const dispatch = useAppDispatch();
   const router = useRouter();
+  const search = useSearchParams();
+  const next = safeNext(search.get("next"));
+  const { status } = useUser();
+  const popup = useOAuthPopup();
 
-  const [_email, setEmail] = useState("");
-  const [_password, setPassword] = useState("");
-  const [_otp, setOtp] = useState("");
+  const [step, setStep] = useState<"credentials" | "code">("credentials");
+  const [dir, setDir] = useState(1);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState<Busy>("");
+  const [errors, setErrors] = useState<{ email?: string; password?: string; code?: string; form?: string }>({});
+  const [codeDead, setCodeDead] = useState(false);
+  const [sentAgain, setSentAgain] = useState(false);
+  const resend = useCountdown(0);
+  const emailRef = useRef<HTMLInputElement>(null);
 
-  const [atOTPStage, setAtOTPStage] = useState(false);
-  const [timeLeftToOTP, setTimeLeftToOTP] = useState(0);
-  const [showPassword, setShowPassword] = useState(false);
-  const [processing, setProcessing] = useState<
-    | ""
-    | "sending-otp"
-    | "resending-otp"
-    | "signing-in-with-otp"
-    | "signing-in-with-google"
-    | "signing-in-with-twitter"
-    | "signing-in-with-discord"
-    | "redirecting-to-profile"
-  >("");
-
-  const oauthRef = useRef({
-    interval: null as NodeJS.Timeout | null,
-    active: false,
-  });
-
-  // Timer for OTP
+  // Already signed in: go where they were headed.
   useEffect(() => {
-    let timeout: NodeJS.Timeout;
-    if (timeLeftToOTP > 0) {
-      timeout = setTimeout(() => {
-        setTimeLeftToOTP((p) => p - 1);
-      }, 1000);
-    }
-    return () => clearTimeout(timeout);
-  }, [timeLeftToOTP]);
+    if (status === "signed-in") router.replace(next);
+  }, [status, next, router]);
 
-  const handleFormSubmit: FormEventHandler<HTMLFormElement> = async (e) => {
-    e.preventDefault();
-
-    try {
-      const email = _email.trim();
-      const password = _password.trim();
-      const otp = parseInt(_otp.trim());
-
-      if (processing !== "") {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (!isEmail(email)) {
-        return toast.error("Please provide a valid email.");
-      } else if (password.length < 6) {
-        return toast.error("Password must be at least 6 characters long.");
-      }
-
-      if (!atOTPStage) return await handleRequestOtp("sending-otp");
-
-      if (isNaN(otp) || otp < 100_000 || otp > 999_999) {
-        return toast.error("Please provide a valid OTP.");
-      }
-
-      setProcessing("signing-in-with-otp");
-      dispatch(setUserLoading(true));
-
-      const response = await postApiJson(routes.user.signin, {
-        email,
-        password,
-        otp,
-      });
-
-      if (response.error || !response.user || !response.token) {
-        toast.error(response.errorMessage ?? "Failed to sign in.");
-        setProcessing("");
-        return;
-      }
-
-      dispatch(setUserData(response.user));
-      saveToken(response.token);
-      toast.success("Sign in successful.");
-      router.push("/profile");
-      setProcessing("redirecting-to-profile");
-    } catch (error) {
-      toast.error("Failed to sign in.");
-      console.error(error);
-      setProcessing("");
-      dispatch(setUserLoading(false));
-    }
+  const finish = (user: userDataType, token: string, message: string) => {
+    saveToken(token);
+    dispatch(setUserData(user));
+    notify.success(message);
+    router.replace(next);
   };
 
-  const handleRequestOtp = async (
-    _processing: "resending-otp" | "sending-otp"
-  ) => {
-    try {
-      const email = _email.trim();
-      const password = _password.trim();
-
-      if (processing !== "") {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (!isEmail(email)) {
-        return toast.error("Please provide a valid email.");
-      } else if (password.length < 6) {
-        return toast.error("Password must be at least 6 characters long.");
-      } else if (timeLeftToOTP > 0) {
-        return toast.error(
-          `Wait for ${timeLeftToOTP} seconds before resending OTP.`
-        );
-      }
-      setProcessing(_processing);
-
-      // Send OTP
-      const response = await postApiJson(routes.user.getSigninOtp, {
-        email,
-        password,
-      });
-
-      if (response.error || !response.message) {
-        toast.error(response.errorMessage ?? "Failed to send OTP.");
-        setProcessing("");
-        return;
-      }
-
-      setProcessing("");
-      toast.success("OTP sent successfully.");
-      setAtOTPStage(true);
-      setTimeLeftToOTP(30);
-    } catch (error) {
-      toast.error("Failed to send OTP.");
-      setProcessing("");
-      console.error(error);
+  async function requestCode(kind: "send" | "resend") {
+    const e: typeof errors = {};
+    if (!EMAIL_RE.test(email.trim())) e.email = EMAIL_ERROR;
+    if (!password) e.password = "Enter your password.";
+    if (e.email || e.password) return setErrors(e);
+    setErrors({});
+    setBusy(kind);
+    const res = await postApiJson(routes.user.getSigninOtp, { email: email.trim(), password });
+    setBusy("");
+    if (res.error || !res.message) {
+      const msg = res.errorMessage || "We could not send a code. Try again in a moment.";
+      // Wrong credentials belong at the password field; everything else is form-level.
+      if (/password|incorrect/i.test(msg)) setErrors({ password: msg });
+      else setErrors({ form: msg });
+      return;
     }
-  };
-
-  const handleGoogleSignin = async () => {
-    try {
-      if (processing !== "") {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (oauthRef.current.active) {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (oauthRef.current.interval) {
-        clearInterval(oauthRef.current.interval);
-      }
-
-      const token = getOauthToken();
-      const handle = openWithPost(
-        routes.oauth.google,
-        { token },
-        {
-          width: 800,
-          height: 600,
-          top: 50,
-          left: 100,
-          additionalFeatures: "resizable=yes,scrollbars=yes",
-        }
-      );
-      if (!handle) return toast.error("Please enable browser popup");
-
-      dispatch(setUserLoading(true));
-      setProcessing("signing-in-with-google");
-
-      oauthRef.current.interval = setInterval(async () => {
-        console.log(handle.closed);
-        if (handle.closed) {
-          if (oauthRef.current.interval) {
-            clearInterval(oauthRef.current.interval);
-          }
-          oauthRef.current.active = false;
-
-          const response = await postApiJson(routes.oauth.googleLogin, {
-            token,
-          });
-          if (response.error || !response.data || !response.token) {
-            toast.error(response.errorMessage ?? "Failed to login.");
-            setProcessing("");
-          } else {
-            dispatch(setUserData(response.data));
-            saveToken(response.token);
-            toast.success("Google login successful.");
-            router.push("/profile");
-            setProcessing("redirecting-to-profile");
-          }
-
-          dispatch(setUserLoading(false));
-        }
-      }, 500);
-    } catch (error) {
-      toast.error("Failed to complete google signin.");
-      setProcessing("");
-      console.error(error);
+    resend.restart(OTP_RESEND_SECONDS);
+    setCodeDead(false);
+    if (kind === "send") {
+      setDir(1);
+      setCode("");
+      setStep("code");
+    } else {
+      setCode("");
+      setSentAgain(true);
+      notify.success("A new code is on its way.");
     }
-  };
+  }
 
-  const handleTwitterSignin = async () => {
-    try {
-      if (processing !== "") {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (oauthRef.current.active) {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (oauthRef.current.interval) {
-        clearInterval(oauthRef.current.interval);
-      }
-
-      const token = getOauthToken();
-      const handle = openWithPost(
-        routes.oauth.twitter,
-        { token },
-        {
-          width: 800,
-          height: 600,
-          top: 50,
-          left: 100,
-          additionalFeatures: "resizable=yes,scrollbars=yes",
-        }
-      );
-      if (!handle) return toast.error("Please enable browser popup");
-
-      dispatch(setUserLoading(true));
-      setProcessing("signing-in-with-twitter");
-
-      oauthRef.current.interval = setInterval(async () => {
-        console.log(handle.closed);
-        if (handle.closed) {
-          if (oauthRef.current.interval) {
-            clearInterval(oauthRef.current.interval);
-          }
-          oauthRef.current.active = false;
-
-          const response = await postApiJson(routes.oauth.twitterLogin, {
-            token,
-          });
-          if (response.error || !response.data || !response.token) {
-            toast.error(response.errorMessage ?? "Failed to login.");
-            setProcessing("");
-          } else {
-            dispatch(setUserData(response.data));
-            saveToken(response.token);
-            toast.success("Twitter login successful.");
-            router.push("/profile");
-            setProcessing("redirecting-to-profile");
-          }
-
-          dispatch(setUserLoading(false));
-        }
-      }, 500);
-    } catch (error) {
-      toast.error("Failed to initiate twitter signin.");
-      setProcessing("");
-      console.error(error);
+  async function verify(value = code) {
+    if (value.length !== 6) return setErrors({ code: "Enter the 6-digit code from your email." });
+    setErrors({});
+    setBusy("verify");
+    const res = await postApiJson<{ user: userDataType; token: string }>(routes.user.signin, {
+      email: email.trim(),
+      password,
+      otp: value,
+    });
+    if (res.error || !res.user || !res.token) {
+      setBusy("");
+      const msg = res.errorMessage || "That code did not work. Check it and try again.";
+      setCodeDead(/too many|request a new/i.test(msg));
+      setErrors({ code: msg });
+      setCode("");
+      return;
     }
-  };
+    finish(res.user, res.token, "Signed in");
+  }
 
-  const handleDiscordSignin = async () => {
-    try {
-      if (processing !== "") {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (oauthRef.current.active) {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (oauthRef.current.interval) {
-        clearInterval(oauthRef.current.interval);
+  function oauth(p: (typeof PROVIDERS)[number]) {
+    if (busy || popup.active) return;
+    setErrors({});
+    const token = makeOAuthToken();
+    const result = popup.start(p.start, { token }, async (reason) => {
+      if (reason === "timeout") {
+        setBusy("");
+        return setErrors({ form: "That sign-in took too long. Try again." });
       }
+      const res = await postApiJson<{ data: userDataType; token: string }>(p.login, { token });
+      if (res.error || !res.data || !res.token) {
+        setBusy("");
+        return setErrors({ form: res.errorMessage || "We could not finish signing you in. Try again." });
+      }
+      finish(res.data, res.token, "Signed in");
+    });
+    if (result === "blocked") return setErrors({ form: POPUP_BLOCKED_MESSAGE });
+    if (result === "started") setBusy(p.id);
+  }
 
-      const token = getOauthToken();
-      const handle = openWithPost(
-        routes.oauth.discord,
-        { token },
-        {
-          width: 800,
-          height: 600,
-          top: 50,
-          left: 100,
-          additionalFeatures: "resizable=yes,scrollbars=yes",
-        }
-      );
-      if (!handle) return toast.error("Please enable browser popup");
+  function back() {
+    setDir(-1);
+    setStep("credentials");
+    setErrors({});
+    setCode("");
+    setSentAgain(false);
+    setTimeout(() => emailRef.current?.focus(), 350);
+  }
 
-      dispatch(setUserLoading(true));
-      setProcessing("signing-in-with-discord");
-
-      oauthRef.current.interval = setInterval(async () => {
-        console.log(handle.closed);
-        if (handle.closed) {
-          if (oauthRef.current.interval) {
-            clearInterval(oauthRef.current.interval);
-          }
-          oauthRef.current.active = false;
-
-          const response = await postApiJson(routes.oauth.discordLogin, {
-            token,
-          });
-          if (response.error || !response.data || !response.token) {
-            toast.error(response.errorMessage ?? "Failed to login.");
-            setProcessing("");
-          } else {
-            dispatch(setUserData(response.data));
-            saveToken(response.token);
-            toast.success("Discord login successful.");
-            router.push("/profile");
-            setProcessing("redirecting-to-profile");
-          }
-
-          dispatch(setUserLoading(false));
-        }
-      }, 500);
-    } catch (error) {
-      toast.error("Failed to initiate discord signin.");
-      setProcessing("");
-      console.error(error);
-    }
-  };
+  const working = !!busy;
 
   return (
-    <BigImage blackOpacity={50} src={images.signin}>
-      <div className="z-30 px-6 md:px-10 xl:px-16 w-full text-center text-base sm:text-xl">
-        <div className="max-w-[600px] backdrop-blur-lg bg-white/20 rounded-[36px] shadow-xl mx-auto px-6 sm:px-9 py-6 sm:py-12">
-          <div className="">
-            <h2 className="font-proxima font-bold text-2xl sm:text-4xl">
-              Sign in to <span className="">Teacat</span>
-            </h2>
-            <p className="pt-2 mx-auto max-w-[450px]">
-              Discover, borrow, or buy your next favorite book at Teacat Books
-            </p>
-            <form onSubmit={handleFormSubmit} className="mt-5">
-              <div>
-                <div className="absolute top-0 bottom-0 h-full left-0 flex items-center justify-center px-5 z-20">
-                  <FaEnvelope />
-                </div>
-                <input
-                  type="email"
-                  id="email"
-                  name="email"
-                  readOnly={atOTPStage || !!processing}
-                  value={_email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-[52px] pr-4 py-2 sm:py-3.5 rounded-xl bg-white/20"
-                  placeholder="Email"
-                />
-              </div>
-              <div className="mt-2.5">
-                <div className="absolute top-0 bottom-0 h-full left-0 flex items-center justify-center px-5 z-20">
-                  <FaLock />
-                </div>
+    <AuthLayout>
+      <AnimatePresence mode="wait" custom={dir} initial={false}>
+        {step === "credentials" ? (
+          <motion.div
+            key="credentials"
+            custom={dir}
+            variants={slideVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ duration: dur[2], ease: ease.out }}
+            className="flex flex-col gap-6"
+          >
+            <div className="flex flex-col gap-2">
+              <h1 className="font-display text-h2 text-ink">Sign in or create an account</h1>
+              <p className="text-ink-2">
+                Enter your email and a password. If you are new, we will create your account once you confirm the code we email you.
+              </p>
+            </div>
 
-                <input
-                  type={showPassword ? "text" : "password"}
-                  id="password"
-                  name="password"
-                  readOnly={atOTPStage || !!processing}
-                  value={_password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-[52px] py-2 sm:py-3.5 rounded-xl bg-white/20"
-                  placeholder="&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;"
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!working) requestCode("send");
+              }}
+              className="flex flex-col gap-4"
+            >
+              {errors.form && (
+                <Callout tone="stamp" role="alert">
+                  {errors.form}
+                </Callout>
+              )}
+              <Field label="Email" error={errors.email}>
+                <Input
+                  ref={emailRef}
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  inputMode="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={working}
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((p) => !p)}
-                  className="absolute top-0 bottom-0 h-full right-0 flex items-center justify-center px-5 z-20"
-                >
-                  {showPassword ? <FaEye /> : <FaEyeSlash />}
-                </button>
-              </div>
-              {!atOTPStage ? (
-                <div className="text-right">
-                  <Link
-                    href="/forgot-password"
-                    className="text-xs sm:text-base hover:underline"
-                  >
+              </Field>
+              <Field
+                label="Password"
+                error={errors.password}
+                hint="At least 8 characters for new accounts."
+                labelAction={
+                  <Link href="/forgot-password" className="rounded-sm text-sm font-medium text-leaf underline decoration-leaf/35 underline-offset-4 hover:decoration-leaf">
                     Forgot password?
                   </Link>
-                </div>
-              ) : (
-                <div className="mt-2.5 flex gap-2">
-                  <div className="absolute top-0 bottom-0 h-full left-0 flex items-center justify-center px-5 z-20">
-                    <FaLockOpen />
-                  </div>
-                  <input
-                    type="number"
-                    id="otp"
-                    name="otp"
-                    readOnly={!!processing}
-                    value={_otp}
-                    onChange={(e) => setOtp(e.target.value)}
-                    className="w-full pl-[52px] pr-4 py-2 sm:py-3.5 rounded-xl bg-white/20"
-                    placeholder="Enter OTP"
-                  />
-                  <div className="flex">
-                    <button
-                      className="p-2 bg-yellow-400/50 rounded-l-xl flex items-center justify-center min-w-[60px]"
-                      title="Resend OTP"
-                      type="button"
-                      disabled={!!processing || timeLeftToOTP > 0}
-                      onClick={() => handleRequestOtp("resending-otp")}
-                    >
-                      {timeLeftToOTP > 0 ? (
-                        <span className="text-sm sm:text-lg">
-                          {timeLeftToOTP}
-                        </span>
-                      ) : processing === "resending-otp" ? (
-                        <ClipLoader color="#ffffff" size={20} />
-                      ) : (
-                        <FaRedoAlt />
-                      )}
-                    </button>
-                    <button
-                      className="p-2 bg-bad-red/50 hover:bg-bad-red-dark rounded-r-xl flex items-center justify-center min-w-[60px]"
-                      title="Close OTP"
-                      type="button"
-                      disabled={!!processing}
-                      onClick={() => setAtOTPStage(false)}
-                    >
-                      <FaTimes />
-                    </button>
-                  </div>
-                </div>
-              )}
-              <div className="pt-4 sm:pt-5">
-                <button
-                  type="submit"
-                  disabled={!!processing}
-                  className="w-full px-4 py-2 sm:py-3.5 bg-highlight rounded-xl hover:bg-highlight-dark flex items-center justify-center gap-2"
-                >
-                  {processing === "redirecting-to-profile" ? (
-                    <>Redirecting...</>
-                  ) : processing === "signing-in-with-discord" ? (
-                    <>Discord Signin...</>
-                  ) : processing === "signing-in-with-google" ? (
-                    <>Google Signin...</>
-                  ) : processing === "signing-in-with-twitter" ? (
-                    <>Twitter Signin...</>
-                  ) : !atOTPStage && processing !== "sending-otp" ? (
-                    <>Send OTP</>
-                  ) : !atOTPStage && processing === "sending-otp" ? (
-                    <>
-                      Sending OTP
-                      <ClipLoader color="#ffffff" size={20} />
-                    </>
-                  ) : atOTPStage && processing === "signing-in-with-otp" ? (
-                    <>
-                      Signing in
-                      <ClipLoader color="#ffffff" size={20} />
-                    </>
-                  ) : (
-                    <>Sign in</>
-                  )}
-                </button>
-              </div>
+                }
+              >
+                <PasswordInput name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={working} />
+              </Field>
+              <Button type="submit" size="lg" block loading={busy === "send"} loadingText="Sending code…" disabled={working && busy !== "send"}>
+                Continue
+              </Button>
             </form>
-            <div className="pt-4 sm:pt-5 max-sm:pb-2">
-              <div className="flex items-center justify-center gap-2 sm:gap-3 px-3 sm:px-6">
-                <span className="block h-px bg-white/50 flex-1"></span>
-                <p>OR</p>
-                <span className="block h-px bg-white/50 flex-1"></span>
-              </div>
-              <div className="pt-4 sm:pt-5 flex items-center justify-center gap-4">
-                <button
-                  className="sm:w-[70px] sm:h-[70px] w-14 h-14 flex items-center justify-center bg-white/10 rounded-full"
-                  disabled={!!processing}
-                  onClick={handleGoogleSignin}
-                >
-                  {processing === "signing-in-with-google" ? (
-                    <ClipLoader color="#ffffff" size={24} />
-                  ) : (
-                    <SafeImage
-                      src="/icons/google.svg"
-                      alt="Google"
-                      className="max-w-[22px] sm:max-w-[30px]"
-                    />
-                  )}
-                </button>
-                <button
-                  className="sm:w-[70px] sm:h-[70px] w-14 h-14 flex items-center justify-center bg-white/10 rounded-full"
-                  disabled={!!processing}
-                  onClick={handleTwitterSignin}
-                >
-                  {processing === "signing-in-with-twitter" ? (
-                    <ClipLoader color="#ffffff" size={24} />
-                  ) : (
-                    <SafeImage
-                      src="/icons/twitter.svg"
-                      alt="Twitter"
-                      className="max-w-[22px] sm:max-w-[30px]"
-                    />
-                  )}
-                </button>
-                <button
-                  className="sm:w-[70px] sm:h-[70px] w-14 h-14 flex items-center justify-center bg-white/10 rounded-full"
-                  disabled={!!processing}
-                  onClick={handleDiscordSignin}
-                >
-                  {processing === "signing-in-with-discord" ? (
-                    <ClipLoader color="#ffffff" size={24} />
-                  ) : (
-                    <SafeImage
-                      src="/icons/discord.svg"
-                      alt="Discord"
-                      className="max-w-[22px] sm:max-w-[30px]"
-                    />
-                  )}
-                </button>
-              </div>
+
+            <div className="flex items-center gap-4 text-sm text-ink-3" role="separator" aria-label="or">
+              <span className="h-px flex-1 bg-line" />
+              or
+              <span className="h-px flex-1 bg-line" />
             </div>
-            <p className="pt-3 sm:pt-4 text-xs sm:text-sm text-white/70">
-              {"Don't"} have an account? Use <strong>email</strong> or{" "}
-              <strong>google</strong> to sign up
-            </p>
-          </div>
-        </div>
-      </div>
-    </BigImage>
+
+            <div className="flex flex-col gap-3">
+              {PROVIDERS.map((p) => (
+                <Button
+                  key={p.id}
+                  variant="secondary"
+                  size="lg"
+                  block
+                  leftIcon={p.icon}
+                  loading={busy === p.id}
+                  loadingText="Waiting for the sign-in window…"
+                  disabled={working && busy !== p.id}
+                  onClick={() => oauth(p)}
+                >
+                  {p.label}
+                </Button>
+              ))}
+            </div>
+            <AuthLegalLine />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="code"
+            custom={dir}
+            variants={slideVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ duration: dur[2], ease: ease.out }}
+            className="flex flex-col gap-6"
+          >
+            <div className="flex flex-col gap-2">
+              <h1 className="font-display text-h2 text-ink">Check your email</h1>
+              <p className="text-ink-2">
+                We sent a 6-digit code to <strong className="[overflow-wrap:anywhere] font-semibold text-ink">{email.trim()}</strong>. It works for 15 minutes.
+              </p>
+            </div>
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!working) verify();
+              }}
+              className="flex flex-col gap-5"
+            >
+              {errors.form && (
+                <Callout tone="stamp" role="alert">
+                  {errors.form}
+                </Callout>
+              )}
+              <Field label="Sign-in code" error={errors.code} hint={sentAgain && !errors.code ? "A new code is on its way. Use the newest one." : undefined}>
+                <CodeInput value={code} onChange={setCode} onComplete={verify} disabled={busy === "verify" || codeDead} invalid={!!errors.code} autoFocus />
+              </Field>
+              <Button type="submit" size="lg" block loading={busy === "verify"} loadingText="Signing in…" disabled={codeDead || code.length !== 6}>
+                Sign in
+              </Button>
+            </form>
+            <div className="flex flex-col items-start gap-3 text-sm">
+              {resend.left > 0 && !codeDead ? (
+                <p className="text-ink-2" aria-live="polite">
+                  You can ask for a new code in <span className="tabular-nums">{resend.left}</span>s.
+                </p>
+              ) : (
+                <Button
+                  variant={codeDead ? "primary" : "link"}
+                  size="sm"
+                  onClick={() => requestCode("resend")}
+                  loading={busy === "resend"}
+                  loadingText="Sending…"
+                  disabled={busy === "verify"}
+                >
+                  {codeDead ? "Send a new code" : "Resend code"}
+                </Button>
+              )}
+              <Button variant="ghost" size="sm" leftIcon={<ArrowLeftIcon />} onClick={back} disabled={busy === "verify"}>
+                Use a different email
+              </Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </AuthLayout>
   );
 };
+
 export default SignInModal;

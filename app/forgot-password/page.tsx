@@ -1,10 +1,11 @@
-import { NormalPage } from "@/source/components/reusable/SimplePages";
+import type { Metadata } from "next";
 import ForgotPassword from "@/source/components/signin/ForgotPassword";
 
-export default function Home() {
-  return (
-    <NormalPage useStart>
-      <ForgotPassword />
-    </NormalPage>
-  );
+export const metadata: Metadata = {
+  title: "Reset your password",
+  robots: { index: false },
+};
+
+export default function Page() {
+  return <ForgotPassword />;
 }

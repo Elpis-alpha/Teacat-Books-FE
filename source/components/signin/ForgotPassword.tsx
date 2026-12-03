@@ -1,236 +1,185 @@
 "use client";
-import { images } from "@/source/config";
-import BigImage from "../reusable/BigImage";
-import { FormEventHandler, useEffect, useState } from "react";
-import { FaEnvelope, FaLockOpen, FaRedoAlt, FaTimes } from "react-icons/fa";
-import { ClipLoader } from "react-spinners";
-import toast from "react-hot-toast";
-import { isEmail } from "validator";
-import routes from "@/source/api/routes";
+import { ArrowLeftIcon, CheckCircleIcon } from "@phosphor-icons/react";
+import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
+import { useState } from "react";
 import { postApiJson } from "@/source/api";
+import routes from "@/source/api/routes";
+import { Button, Callout, Field, Input, PasswordInput } from "@/source/components/ui";
+import { dur, ease } from "@/source/lib/motion";
+import { notify } from "@/source/lib/notify";
+import { AuthLayout } from "./AuthLayout";
+import { CodeInput } from "./CodeInput";
+import { EMAIL_ERROR, EMAIL_RE, OTP_RESEND_SECONDS, slideVariants, useCountdown } from "./shared";
+
+type Step = "email" | "reset" | "done";
+const MIN = 8;
 
 const ForgotPassword = () => {
-  const [_email, setEmail] = useState("");
-  const [_otp, setOtp] = useState("");
-  const [newPassword, setNewPassword] = useState("");
+  const [step, setStep] = useState<Step>("email");
+  const [dir, setDir] = useState(1);
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState<"" | "send" | "resend" | "reset">("");
+  const [errors, setErrors] = useState<{ email?: string; code?: string; password?: string; confirm?: string; form?: string }>({});
+  const [codeDead, setCodeDead] = useState(false);
+  const resend = useCountdown(0);
 
-  const [atOTPStage, setAtOTPStage] = useState(false);
-  const [timeLeftToOTP, setTimeLeftToOTP] = useState(0);
-  const [processing, setProcessing] = useState<
-    "" | "sending-otp" | "resending-otp" | "resetting-with-otp"
-  >("");
-
-  // Timer for OTP
-  useEffect(() => {
-    let timeout: NodeJS.Timeout;
-    if (timeLeftToOTP > 0) {
-      timeout = setTimeout(() => {
-        setTimeLeftToOTP((p) => p - 1);
-      }, 1000);
+  async function sendCode(kind: "send" | "resend") {
+    if (!EMAIL_RE.test(email.trim())) return setErrors({ email: EMAIL_ERROR });
+    setErrors({});
+    setBusy(kind);
+    const res = await postApiJson(routes.user.getResetOtp, { email: email.trim() });
+    setBusy("");
+    if (res.error) {
+      return setErrors({ [kind === "send" ? "email" : "form"]: res.errorMessage || "We could not send a code. Try again in a moment." });
     }
-    return () => clearTimeout(timeout);
-  }, [timeLeftToOTP]);
-
-  const handleFormSubmit: FormEventHandler<HTMLFormElement> = async (e) => {
-    e.preventDefault();
-
-    try {
-      const email = _email.trim();
-      const otp = parseInt(_otp.trim());
-
-      if (processing !== "") {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (!isEmail(email)) {
-        return toast.error("Please provide a valid email.");
-      }
-
-      if (!atOTPStage) return await handleRequestOtp("sending-otp");
-
-      if (isNaN(otp) || otp < 100_000 || otp > 999_999) {
-        return toast.error("Please provide a valid OTP.");
-      }
-
-      setProcessing("resetting-with-otp");
-
-      const response = await postApiJson(routes.user.reset, {
-        email,
-        otp,
-      });
-
-      if (response.error || !response.password) {
-        toast.error(response.errorMessage ?? "Failed to reset password.");
-        setProcessing("");
-        return;
-      }
-
-      setNewPassword(response.password);
-      toast.success("Password reset successfully.");
-      setProcessing("");
-    } catch (error) {
-      toast.error("Failed to reset password.");
-      console.error(error);
-      setProcessing("");
+    resend.restart(OTP_RESEND_SECONDS);
+    setCodeDead(false);
+    if (kind === "send") {
+      setDir(1);
+      setStep("reset");
+    } else {
+      setCode("");
+      notify.success("A new code is on its way.");
     }
-  };
+  }
 
-  const handleRequestOtp = async (
-    _processing: "resending-otp" | "sending-otp"
-  ) => {
-    try {
-      const email = _email.trim();
-
-      if (processing !== "") {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (!isEmail(email)) {
-        return toast.error("Please provide a valid email.");
-      } else if (timeLeftToOTP > 0) {
-        return toast.error(
-          `Wait for ${timeLeftToOTP} seconds before resending OTP.`
-        );
-      }
-      setProcessing(_processing);
-
-      // Send OTP
-      const response = await postApiJson(routes.user.getResetOtp, {
-        email,
-      });
-
-      if (response.error || !response.message) {
-        toast.error(response.errorMessage ?? "Failed to send OTP.");
-        setProcessing("");
-        return;
-      }
-
-      setProcessing("");
-      toast.success("OTP sent successfully.");
-      setAtOTPStage(true);
-      setTimeLeftToOTP(30);
-    } catch (error) {
-      toast.error("Failed to send OTP.");
-      setProcessing("");
-      console.error(error);
+  async function reset() {
+    const e: typeof errors = {};
+    if (code.length !== 6) e.code = "Enter the 6-digit code from your email.";
+    if (password.length < MIN) e.password = `Use at least ${MIN} characters.`;
+    else if (confirm !== password) e.confirm = "The two passwords do not match.";
+    if (Object.keys(e).length) return setErrors(e);
+    setErrors({});
+    setBusy("reset");
+    const res = await postApiJson(routes.user.reset, { email: email.trim(), otp: code, newPassword: password });
+    setBusy("");
+    if (res.error) {
+      const msg = res.errorMessage || "We could not reset your password. Try again.";
+      if (/password/i.test(msg) && !/code/i.test(msg)) return setErrors({ password: msg });
+      setCodeDead(/too many|request a new/i.test(msg));
+      setCode("");
+      return setErrors({ code: msg });
     }
-  };
+    setDir(1);
+    setStep("done");
+  }
+
+  const working = !!busy;
+  const t = { duration: dur[2], ease: ease.out };
 
   return (
-    <BigImage blackOpacity={50} src={images.signin}>
-      <div className="z-30 px-6 md:px-10 xl:px-16 w-full text-center text-base sm:text-xl">
-        <div className="max-w-[600px] backdrop-blur-lg bg-white/20 rounded-[36px] shadow-xl mx-auto px-6 sm:px-9 py-6 sm:py-12">
-          <div className="">
-            {!(processing === "" && newPassword.length > 3) && (
-              <>
-                <h2 className="font-proxima font-bold text-2xl sm:text-4xl">
-                  Forgot Password
-                </h2>
-                <p className="pt-2 mx-auto max-w-[450px]">
-                  Enter your email to receive an OTP to reset your password.
-                  Note that you can only reset your password once every 12
-                  hours.
+    <AuthLayout>
+      <AnimatePresence mode="wait" custom={dir} initial={false}>
+        {step === "email" && (
+          <motion.div key="email" custom={dir} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={t} className="flex flex-col gap-6">
+            <div className="flex flex-col gap-2">
+              <h1 className="font-display text-h2 text-ink">Reset your password</h1>
+              <p className="text-ink-2">Enter the email you signed up with. If it has a password account, we will send a reset code.</p>
+            </div>
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!working) sendCode("send");
+              }}
+              className="flex flex-col gap-4"
+            >
+              <Field label="Email" error={errors.email} hint="You can ask for a reset code once every 2 minutes.">
+                <Input type="email" name="email" autoComplete="email" inputMode="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} disabled={working} />
+              </Field>
+              <Button type="submit" size="lg" block loading={busy === "send"} loadingText="Sending code…">
+                Send reset code
+              </Button>
+            </form>
+            <Button asChild variant="ghost" size="sm" leftIcon={<ArrowLeftIcon />} className="self-start">
+              <Link href="/signin">Back to sign in</Link>
+            </Button>
+          </motion.div>
+        )}
+
+        {step === "reset" && (
+          <motion.div key="reset" custom={dir} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={t} className="flex flex-col gap-6">
+            <div className="flex flex-col gap-2">
+              <h1 className="font-display text-h2 text-ink">Check your email</h1>
+              <p className="text-ink-2">
+                If <strong className="font-semibold text-ink [overflow-wrap:anywhere]">{email.trim()}</strong> has a password account, a 6-digit reset code is on its way. Enter it with your new password.
+              </p>
+            </div>
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!working) reset();
+              }}
+              className="flex flex-col gap-5"
+            >
+              {errors.form && (
+                <Callout tone="stamp" role="alert">
+                  {errors.form}
+                </Callout>
+              )}
+              <Field label="Reset code" error={errors.code}>
+                <CodeInput value={code} onChange={setCode} disabled={busy === "reset" || codeDead} invalid={!!errors.code} autoFocus />
+              </Field>
+              <Field label="New password" error={errors.password} hint={`At least ${MIN} characters.`}>
+                <PasswordInput name="new-password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={working} />
+              </Field>
+              <Field label="Confirm new password" error={errors.confirm}>
+                <PasswordInput name="confirm-password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} disabled={working} />
+              </Field>
+              <Button type="submit" size="lg" block loading={busy === "reset"} loadingText="Setting password…" disabled={codeDead}>
+                Set new password
+              </Button>
+            </form>
+            <div className="flex flex-col items-start gap-3 text-sm">
+              {resend.left > 0 && !codeDead ? (
+                <p className="text-ink-2" aria-live="polite">
+                  You can ask for a new code in <span className="tabular-nums">{resend.left}</span>s.
                 </p>
-              </>
-            )}
-            {processing === "" && newPassword.length > 3 ? (
-              <div className="">
-                <h3>Your new password is</h3>
-                <p className="text-2xl sm:text-3xl font-bold font-proxima pt-2">
-                  {newPassword}
-                </p>
-                <p className="pt-2">
-                  Please save this password securely. You can change it later
-                  from your profile.
-                </p>
-              </div>
-            ) : (
-              <form onSubmit={handleFormSubmit} className="mt-5">
-                <div>
-                  <div className="absolute top-0 bottom-0 h-full left-0 flex items-center justify-center px-5 z-20">
-                    <FaEnvelope />
-                  </div>
-                  <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    readOnly={atOTPStage || !!processing}
-                    value={_email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-[52px] pr-4 py-2 sm:py-3.5 rounded-xl bg-white/20"
-                    placeholder="Email"
-                  />
-                </div>
-                {atOTPStage && (
-                  <div className="mt-2.5 flex gap-2">
-                    <div className="absolute top-0 bottom-0 h-full left-0 flex items-center justify-center px-5 z-20">
-                      <FaLockOpen />
-                    </div>
-                    <input
-                      type="number"
-                      id="otp"
-                      name="otp"
-                      readOnly={!!processing}
-                      value={_otp}
-                      onChange={(e) => setOtp(e.target.value)}
-                      className="w-full pl-[52px] pr-4 py-2 sm:py-3.5 rounded-xl bg-white/20"
-                      placeholder="Enter OTP"
-                    />
-                    <div className="flex">
-                      <button
-                        className="p-2 bg-yellow-400/50 rounded-l-xl flex items-center justify-center min-w-[60px]"
-                        title="Resend OTP"
-                        type="button"
-                        disabled={!!processing || timeLeftToOTP > 0}
-                        onClick={() => handleRequestOtp("resending-otp")}
-                      >
-                        {timeLeftToOTP > 0 ? (
-                          <span className="text-sm sm:text-lg">
-                            {timeLeftToOTP}
-                          </span>
-                        ) : processing === "resending-otp" ? (
-                          <ClipLoader color="#ffffff" size={20} />
-                        ) : (
-                          <FaRedoAlt />
-                        )}
-                      </button>
-                      <button
-                        className="p-2 bg-bad-red/50 hover:bg-bad-red-dark rounded-r-xl flex items-center justify-center min-w-[60px]"
-                        title="Close OTP"
-                        type="button"
-                        disabled={!!processing}
-                        onClick={() => setAtOTPStage(false)}
-                      >
-                        <FaTimes />
-                      </button>
-                    </div>
-                  </div>
-                )}
-                <div className="pt-4 sm:pt-5">
-                  <button
-                    type="submit"
-                    disabled={!!processing}
-                    className="w-full px-4 py-2 sm:py-3.5 bg-highlight rounded-xl hover:bg-highlight-dark flex items-center justify-center gap-2"
-                  >
-                    {!atOTPStage && processing !== "sending-otp" ? (
-                      <>Send OTP</>
-                    ) : !atOTPStage && processing === "sending-otp" ? (
-                      <>
-                        Sending OTP
-                        <ClipLoader color="#ffffff" size={20} />
-                      </>
-                    ) : atOTPStage && processing === "resetting-with-otp" ? (
-                      <>
-                        Resetting password
-                        <ClipLoader color="#ffffff" size={20} />
-                      </>
-                    ) : (
-                      <>Reset password</>
-                    )}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      </div>
-    </BigImage>
+              ) : (
+                <Button variant={codeDead ? "primary" : "link"} size="sm" onClick={() => sendCode("resend")} loading={busy === "resend"} loadingText="Sending…" disabled={busy === "reset"}>
+                  {codeDead ? "Send a new code" : "Resend code"}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                leftIcon={<ArrowLeftIcon />}
+                disabled={busy === "reset"}
+                onClick={() => {
+                  setDir(-1);
+                  setStep("email");
+                  setErrors({});
+                  setCode("");
+                }}
+              >
+                Use a different email
+              </Button>
+            </div>
+          </motion.div>
+        )}
+
+        {step === "done" && (
+          <motion.div key="done" custom={dir} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={t} className="flex flex-col gap-6">
+            <span className="flex size-12 items-center justify-center rounded-full bg-leaf-soft text-leaf" aria-hidden>
+              <CheckCircleIcon size={28} weight="fill" />
+            </span>
+            <div className="flex flex-col gap-2" role="status">
+              <h1 className="font-display text-h2 text-ink">Your password is updated</h1>
+              <p className="text-ink-2">You were signed out everywhere. Sign in with your new password.</p>
+            </div>
+            <Button asChild size="lg" block>
+              <Link href="/signin">Sign in</Link>
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </AuthLayout>
   );
 };
+
 export default ForgotPassword;

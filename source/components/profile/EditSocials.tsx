@@ -1,355 +1,179 @@
+"use client";
+import { DiscordLogoIcon, GoogleLogoIcon, LinkBreakIcon, LinkIcon, XLogoIcon } from "@phosphor-icons/react";
+import { useState } from "react";
 import { getApiJson, postApiJson } from "@/source/api";
 import { getToken } from "@/source/api/misc";
 import routes from "@/source/api/routes";
-import { openWithPost } from "@/source/helpers";
+import { Button, Callout, useConfirm } from "@/source/components/ui";
+import { notify } from "@/source/lib/notify";
 import { useAppDispatch, useAppSelector } from "@/source/store/hooks";
-import {
-  setUserDiscord,
-  setUserMail,
-  setUserTwitter,
-} from "@/source/store/slice/userSlice";
-import { midProfileProps } from "@/source/types/misc";
-import { useRef } from "react";
-import toast from "react-hot-toast";
-import { FaLink, FaUnlink } from "react-icons/fa";
-import { ClipLoader } from "react-spinners";
-import SafeImage from "../reusable/SafeImage";
+import { setUserDiscord, setUserMail, setUserTwitter } from "@/source/store/slice/userSlice";
+import { OAuthProvider, POPUP_BLOCKED_MESSAGE, useOAuthPopup } from "../signin/useOAuthPopup";
+import { ProfileSection } from "./ProfileSection";
 
-const EditSocials = ({ profileProcessing }: midProfileProps) => {
+type Row = {
+  id: OAuthProvider;
+  name: string;
+  icon: React.ReactNode;
+  connected: boolean;
+  /** "Connected as @name" with an optional link. */
+  detail?: { text: string; href?: string };
+  canDisconnect: boolean;
+};
+
+const EditSocials = () => {
   const dispatch = useAppDispatch();
-  const [processing, setProcessing] = profileProcessing;
-  const { mail, discord, twitter } = useAppSelector((state) => state.user)
-    .data!;
-  const oauthRef = useRef({
-    interval: null as NodeJS.Timeout | null,
-    active: false,
-  });
+  const confirm = useConfirm();
+  const { mail, twitter, discord } = useAppSelector((s) => s.user.data)!;
+  const popup = useOAuthPopup();
+  const [busy, setBusy] = useState<"" | `connect-${OAuthProvider}` | `disconnect-${OAuthProvider}`>("");
+  const [error, setError] = useState<string | null>(null);
 
-  const connectGoogle = async () => {
-    try {
-      if (processing !== "") {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (oauthRef.current.active) {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (oauthRef.current.interval) {
-        clearInterval(oauthRef.current.interval);
+  const rows: Row[] = [
+    {
+      id: "google",
+      name: "Google",
+      icon: <GoogleLogoIcon weight="bold" />,
+      connected: mail.authType === "google",
+      detail: { text: mail.email, href: `mailto:${mail.email}` },
+      canDisconnect: false,
+    },
+    {
+      id: "twitter",
+      name: "X (Twitter)",
+      icon: <XLogoIcon weight="bold" />,
+      connected: !!twitter.active,
+      detail: twitter.active
+        ? { text: `@${twitter.username}`, href: `https://twitter.com/intent/user?user_id=${twitter.id}` }
+        : undefined,
+      canDisconnect: true,
+    },
+    {
+      id: "discord",
+      name: "Discord",
+      icon: <DiscordLogoIcon weight="bold" />,
+      connected: !!discord.active,
+      detail: discord.active
+        ? { text: discord.username ?? "Connected", href: `https://discordapp.com/users/${discord.id}` }
+        : undefined,
+      canDisconnect: true,
+    },
+  ];
+
+  function connect(row: Row) {
+    if (busy || popup.active) return;
+    setError(null);
+    const token = "___:" + getToken();
+    const result = popup.start(routes.oauth[row.id], { token }, async (reason) => {
+      if (reason === "timeout") {
+        setBusy("");
+        return setError(`Connecting ${row.name} took too long. Try again.`);
       }
+      const res = await getApiJson<{ user: userDataType }>(routes.user.me);
+      setBusy("");
+      const u = res.user;
+      const ok =
+        !res.error &&
+        u &&
+        (row.id === "google" ? u.mail?.authType === "google" : row.id === "twitter" ? u.twitter?.active : u.discord?.active);
+      if (!ok) return setError(res.errorMessage || `We could not connect ${row.name}. Try again.`);
+      if (row.id === "google") dispatch(setUserMail(u.mail));
+      else if (row.id === "twitter") dispatch(setUserTwitter(u.twitter));
+      else dispatch(setUserDiscord(u.discord));
+      notify.success(`${row.name} connected`);
+    });
+    if (result === "blocked") return setError(POPUP_BLOCKED_MESSAGE);
+    if (result === "started") setBusy(`connect-${row.id}`);
+  }
 
-      const token = "___:" + getToken();
-      const handle = openWithPost(
-        routes.oauth.google,
-        { token },
-        {
-          width: 800,
-          height: 600,
-          top: 50,
-          left: 100,
-          additionalFeatures: "resizable=yes,scrollbars=yes",
-        }
-      );
-      if (!handle) return toast.error("Please enable browser popup!");
-
-      setProcessing("connecting-google");
-
-      oauthRef.current.interval = setInterval(async () => {
-        console.log(handle.closed);
-        if (handle.closed) {
-          if (oauthRef.current.interval) {
-            clearInterval(oauthRef.current.interval);
-          }
-          oauthRef.current.active = false;
-
-          const response = await getApiJson(routes.user.me);
-          const _mail = response?.user?.mail;
-          if (
-            response.error ||
-            !response.user ||
-            _mail?.authType !== "google"
-          ) {
-            toast.error(response.errorMessage ?? "Failed to link google.");
-          } else {
-            dispatch(setUserMail(_mail));
-            toast.success("Google link successful.");
-          }
-          setProcessing("");
-        }
-      }, 500);
-    } catch (error) {
-      toast.error("Failed to link google.");
-      setProcessing("");
-      console.error(error);
-    }
-  };
-
-  const connectTwitter = async () => {
-    try {
-      if (processing !== "") {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (oauthRef.current.active) {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (oauthRef.current.interval) {
-        clearInterval(oauthRef.current.interval);
-      }
-
-      const token = "___:" + getToken();
-      const handle = openWithPost(
-        routes.oauth.twitter,
-        { token },
-        {
-          width: 800,
-          height: 600,
-          top: 50,
-          left: 100,
-          additionalFeatures: "resizable=yes,scrollbars=yes",
-        }
-      );
-      if (!handle) return toast.error("Please enable browser popup");
-
-      setProcessing("connecting-twitter");
-
-      oauthRef.current.interval = setInterval(async () => {
-        console.log(handle.closed);
-        if (handle.closed) {
-          if (oauthRef.current.interval) {
-            clearInterval(oauthRef.current.interval);
-          }
-          oauthRef.current.active = false;
-
-          const response = await getApiJson(routes.user.me);
-          const _twitter = response?.user?.twitter;
-          if (response.error || !response.user || _twitter?.active === false) {
-            toast.error(response.errorMessage ?? "Failed to link twitter.");
-          } else {
-            dispatch(setUserTwitter(_twitter));
-            toast.success("Twitter link successful.");
-          }
-          setProcessing("");
-        }
-      }, 500);
-    } catch (error) {
-      toast.error("Failed to link twitter.");
-      setProcessing("");
-      console.error(error);
-    }
-  };
-  const disconnectTwitter = async () => {
-    try {
-      if (processing !== "") {
-        return toast.error("Please wait for the previous task to complete.");
-      }
-
-      setProcessing("disconnecting-twitter");
-      const response = await postApiJson(routes.oauth.twitterDisconnect);
-      if (response.error || !response.message) {
-        toast.error(response.errorMessage || "Failed to unlink twitter.");
-      } else {
-        dispatch(setUserTwitter({ active: false }));
-        toast.success("Twitter unlinked successfully.");
-      }
-      setProcessing("");
-    } catch (error) {
-      toast.error("Failed to unlink twitter.");
-      setProcessing("");
-      console.error(error);
-    }
-  };
-
-  const connectDiscord = async () => {
-    try {
-      if (processing !== "") {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (oauthRef.current.active) {
-        return toast.error("Please wait for the previous task to complete.");
-      } else if (oauthRef.current.interval) {
-        clearInterval(oauthRef.current.interval);
-      }
-
-      const token = "___:" + getToken();
-      const handle = openWithPost(
-        routes.oauth.discord,
-        { token },
-        {
-          width: 800,
-          height: 600,
-          top: 50,
-          left: 100,
-          additionalFeatures: "resizable=yes,scrollbars=yes",
-        }
-      );
-      if (!handle) return toast.error("Please enable browser popup!");
-
-      setProcessing("connecting-discord");
-
-      oauthRef.current.interval = setInterval(async () => {
-        console.log(handle.closed);
-        if (handle.closed) {
-          if (oauthRef.current.interval) {
-            clearInterval(oauthRef.current.interval);
-          }
-          oauthRef.current.active = false;
-
-          const response = await getApiJson(routes.user.me);
-          const _discord = response?.user?.discord;
-          if (response.error || !response.user || _discord?.active === false) {
-            toast.error(response.errorMessage ?? "Failed to link discord.");
-          } else {
-            dispatch(setUserDiscord(_discord));
-            toast.success("Discord link successful.");
-          }
-          setProcessing("");
-        }
-      }, 500);
-    } catch (error) {
-      toast.error("Failed to link discord.");
-      setProcessing("");
-      console.error(error);
-    }
-  };
-  const disconnectDiscord = async () => {
-    try {
-      if (processing !== "") {
-        return toast.error("Please wait for the previous task to complete.");
-      }
-
-      setProcessing("disconnecting-discord");
-      const response = await postApiJson(routes.oauth.discordDisconnect);
-      if (response.error || !response.message) {
-        toast.error(response.errorMessage || "Failed to unlink discord.");
-      } else {
-        dispatch(setUserDiscord({ active: false }));
-        toast.success("Discord unlinked successfully.");
-      }
-      setProcessing("");
-    } catch (error) {
-      toast.error("Failed to unlink discord.");
-      setProcessing("");
-      console.error(error);
-    }
-  };
+  async function disconnect(row: Row) {
+    if (busy) return;
+    const ok = await confirm({
+      title: `Disconnect ${row.name}?`,
+      description: "It will no longer show on your public profile. You can connect it again any time.",
+      confirmLabel: `Disconnect ${row.name}`,
+    });
+    if (!ok) return;
+    setError(null);
+    setBusy(`disconnect-${row.id}`);
+    const res = await postApiJson(row.id === "twitter" ? routes.oauth.twitterDisconnect : routes.oauth.discordDisconnect);
+    setBusy("");
+    if (res.error) return setError(res.errorMessage || `We could not disconnect ${row.name}. Try again.`);
+    dispatch(row.id === "twitter" ? setUserTwitter({ active: false }) : setUserDiscord({ active: false }));
+    notify.success(`${row.name} disconnected`);
+  }
 
   return (
-    <div className="w-full">
-      <p>Socials</p>
-      <div className="mt-4 flex flex-col gap-6">
-        <div className="flex items-center gap-3">
-          <SafeImage
-            src="/icons/google.svg"
-            alt="Google"
-            className="w-[22px] sm:w-[30px]"
-          />
-          <p>Google</p>
-          {mail.authType === "google" ? (
-            <a
-              href={`mailto:${mail.email}`}
-              className="flex-1 text-right line-clamp-1"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {mail.email}
-            </a>
-          ) : (
-            <p className="flex-1 text-right opacity-50 line-clamp-1">
-              Not connected
-            </p>
-          )}
-          {mail.authType !== "google" && (
-            <button
-              disabled={!!processing}
-              onClick={connectGoogle}
-              className="rounded-xl w-10 sm:w-12.5 h-8 sm:h-10 flex items-center justify-center bg-highlight hover:bg-highlight-dark"
-            >
-              {processing === "connecting-google" ? (
-                <ClipLoader color="#fff" size={16} />
-              ) : (
-                <FaLink className="text-xs sm:text-base" />
-              )}
-            </button>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          <SafeImage
-            src="/icons/twitter.svg"
-            alt="Twitter"
-            className="w-[22px] sm:w-[30px]"
-          />
-          <p>Twitter</p>
-          {twitter.active ? (
-            <a
-              href={`https://twitter.com/intent/user?user_id=${twitter.id}`}
-              className="flex-1 text-right line-clamp-1"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              @{twitter.username}
-            </a>
-          ) : (
-            <p className="flex-1 text-right opacity-50 line-clamp-1">
-              Not connected
-            </p>
-          )}
-          <button
-            disabled={!!processing}
-            onClick={twitter.active ? disconnectTwitter : connectTwitter}
-            className={
-              "rounded-xl w-10 sm:w-12.5 h-8 sm:h-10 flex items-center justify-center " +
-              (twitter.active
-                ? "bg-bad-red hover:bg-bad-red-dark"
-                : "bg-highlight hover:bg-highlight-dark")
-            }
-          >
-            {processing === "connecting-twitter" ||
-            processing === "disconnecting-twitter" ? (
-              <ClipLoader color="#fff" size={16} />
-            ) : twitter.active ? (
-              <FaUnlink className="text-xs sm:text-base" />
-            ) : (
-              <FaLink className="text-xs sm:text-base" />
-            )}
-          </button>
-        </div>
-        <div className="flex items-center gap-3">
-          <SafeImage
-            src="/icons/discord.svg"
-            alt="Discord"
-            className="w-[22px] sm:w-[30px]"
-          />
-          <p>Discord</p>
-          {discord.active ? (
-            <a
-              href={`https://discordapp.com/users/${discord.id}`}
-              className="flex-1 text-right line-clamp-1"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {discord.username}
-            </a>
-          ) : (
-            <p className="flex-1 text-right opacity-50 line-clamp-1">
-              Not connected
-            </p>
-          )}
-          <button
-            disabled={!!processing}
-            onClick={discord.active ? disconnectDiscord : connectDiscord}
-            className={
-              "rounded-xl w-10 sm:w-12.5 h-8 sm:h-10 flex items-center justify-center " +
-              (discord.active
-                ? "bg-bad-red hover:bg-bad-red-dark"
-                : "bg-highlight hover:bg-highlight-dark")
-            }
-          >
-            {processing === "connecting-discord" ||
-            processing === "disconnecting-discord" ? (
-              <ClipLoader color="#fff" size={16} />
-            ) : discord.active ? (
-              <FaUnlink className="text-xs sm:text-base" />
-            ) : (
-              <FaLink className="text-xs sm:text-base" />
-            )}
-          </button>
-        </div>
+    <ProfileSection id="connected" title="Connected accounts" description="Link accounts to sign in faster and show them on your public profile.">
+      <div className="flex max-w-xl flex-col gap-4">
+        {error && (
+          <Callout tone="stamp" role="alert">
+            {error}
+          </Callout>
+        )}
+        <ul className="flex flex-col divide-y divide-line rounded-control border border-line">
+          {rows.map((r) => {
+            const connecting = busy === `connect-${r.id}`;
+            const disconnecting = busy === `disconnect-${r.id}`;
+            return (
+              <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-paper-sunk text-ink [&_svg]:size-5" aria-hidden>
+                  {r.icon}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-ink">{r.name}</p>
+                  <p className="truncate text-sm text-ink-2">
+                    {r.connected ? (
+                      <>
+                        Connected{r.detail ? " as " : ""}
+                        {r.detail &&
+                          (r.detail.href ? (
+                            <a href={r.detail.href} target="_blank" rel="noopener noreferrer" className="underline decoration-line-strong underline-offset-4 hover:text-ink">
+                              {r.detail.text}
+                            </a>
+                          ) : (
+                            r.detail.text
+                          ))}
+                      </>
+                    ) : (
+                      "Not connected"
+                    )}
+                  </p>
+                </div>
+                {!r.connected ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<LinkIcon />}
+                    loading={connecting}
+                    loadingText="Waiting…"
+                    disabled={!!busy && !connecting}
+                    onClick={() => connect(r)}
+                    aria-label={`Connect ${r.name}`}
+                  >
+                    Connect
+                  </Button>
+                ) : r.canDisconnect ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    leftIcon={<LinkBreakIcon />}
+                    loading={disconnecting}
+                    loadingText="Disconnecting…"
+                    disabled={!!busy && !disconnecting}
+                    onClick={() => disconnect(r)}
+                    aria-label={`Disconnect ${r.name}`}
+                  >
+                    Disconnect
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
       </div>
-    </div>
+    </ProfileSection>
   );
 };
+
 export default EditSocials;

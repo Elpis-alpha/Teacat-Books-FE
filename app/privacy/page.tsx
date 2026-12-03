@@ -1,6 +1,6 @@
+import type { Metadata } from "next";
 import LegalLayout from "@/source/components/legal/LegalLayout";
 import PrivacyPolicyContent from "@/source/components/legal/PrivacyPolicyContent";
-import { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
