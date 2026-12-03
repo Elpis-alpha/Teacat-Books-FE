@@ -6,6 +6,8 @@ import type { HomeBook } from "./types";
 /** "Just shelved": the twelve newest books as a grid. */
 export function JustShelved({ books }: { books: HomeBook[] }) {
   const { mineOf, dueOf } = useHomeMine();
+  const shown = books.slice(0, 12);
+  const reserve = shown.some((b) => mineOf(b._id));
   return (
     <Section
       id="new"
@@ -22,9 +24,9 @@ export function JustShelved({ books }: { books: HomeBook[] }) {
         />
       ) : (
         <ul className="grid grid-cols-2 gap-x-5 gap-y-12 sm:grid-cols-3 md:grid-cols-4 md:gap-x-7 xl:grid-cols-6">
-          {books.slice(0, 12).map((b) => (
+          {shown.map((b) => (
             <li key={b._id} className="flex">
-              <BookCard book={b} className="w-full" mine={mineOf(b._id)} dueAt={dueOf(b._id)} />
+              <BookCard book={b} className="w-full" mine={mineOf(b._id)} dueAt={dueOf(b._id)} reserveOwnership={reserve} />
             </li>
           ))}
         </ul>

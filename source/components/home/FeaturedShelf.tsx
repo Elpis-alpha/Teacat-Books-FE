@@ -7,6 +7,8 @@ import type { HomeBook } from "./types";
 export function FeaturedShelf({ books }: { books: HomeBook[] }) {
   const shelf = useShelf();
   const { mineOf, dueOf } = useHomeMine();
+  const shown = books.slice(0, 8);
+  const reserve = shown.some((b) => mineOf(b._id));
   return (
     <Section
       id="featured"
@@ -23,13 +25,14 @@ export function FeaturedShelf({ books }: { books: HomeBook[] }) {
         />
       ) : (
         <Shelf controller={shelf} label="Featured this month">
-          {books.slice(0, 8).map((b) => (
+          {shown.map((b) => (
             <BookCard
               key={b._id}
               book={b}
               onShelf
               mine={mineOf(b._id)}
               dueAt={dueOf(b._id)}
+              reserveOwnership={reserve}
             />
           ))}
         </Shelf>

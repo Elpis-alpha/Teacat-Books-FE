@@ -32,6 +32,12 @@ export type BookCardProps = {
   variant?: "cover" | "row";
   /** Ownership: "borrowed" shows "Borrowed, due 17 Dec"; "bought" shows "In your library". */
   mine?: "borrowed" | "bought" | null;
+  /**
+   * Cover variant: keep the ownership line's height even when this book is not
+   * the reader's, so captions in a row stay aligned. Pass it to every card in
+   * a list where any card has `mine`.
+   */
+  reserveOwnership?: boolean;
   /** Due date for the borrowed ribbon. */
   dueAt?: string | Date | null;
   /** When all copies are out: "next due back …". */
@@ -80,6 +86,7 @@ export function BookCard({
   book,
   variant = "cover",
   mine = null,
+  reserveOwnership = false,
   dueAt,
   nextDueBack,
   size,
@@ -191,7 +198,16 @@ export function BookCard({
       </div>
       {onShelf ? <ShelfLedge /> : null}
       <div className={cn("flex min-w-0 flex-col gap-1", onShelf ? "pt-3.5" : "pt-4")}>
-        {mine && <Ownership mine={mine} dueAt={dueAt} />}
+        {mine ? (
+          <Ownership mine={mine} dueAt={dueAt} />
+        ) : (
+          reserveOwnership && (
+            // Same height as the ownership line, so this caption lines up with a neighbour's.
+            <div aria-hidden className="invisible">
+              <Ownership mine="bought" />
+            </div>
+          )
+        )}
         {/* Exactly two lines reserved, so titles of one and two lines align in a row. */}
         <H className="line-clamp-2 min-h-[2lh] text-body font-semibold leading-snug text-ink">
           <TransitionLink
