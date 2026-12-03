@@ -58,6 +58,8 @@ export type PageCopy = {
   holdEndDate?: string;
   /** The API hides the date: "on-cooldown" when the copy is resting. */
   cooldownReleaseDate?: string;
+  /** ISO date the copy is back on the shelf; absent when no cooldown is active. */
+  cooldownUntil?: string;
 };
 
 export type CopiesResponse = {

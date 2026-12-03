@@ -328,7 +328,7 @@ export default function Catalogue({
               </Sheet>
 
               <p className="hidden text-sm tabular-nums text-ink-2 lg:block" aria-hidden>
-                {count > 0 ? `Showing ${first.toLocaleString("en")} to ${last.toLocaleString("en")} of ${count.toLocaleString("en")}` : ""}
+                {count > 0 && !data.error ? `Showing ${first.toLocaleString("en")} to ${last.toLocaleString("en")} of ${count.toLocaleString("en")}` : ""}
               </p>
 
               <div className="order-3 w-full sm:order-2 sm:ml-auto sm:w-52">

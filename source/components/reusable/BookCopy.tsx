@@ -107,11 +107,11 @@ export const CopyToken = forwardRef<HTMLButtonElement, CopyTokenProps>(function 
 export function CopyCaption({ copy, now, linkHolder = true }: { copy: PageCopy; now?: number; linkHolder?: boolean }) {
   const holder = holderOf(copy);
   if (!holder) {
-    const release = copy.cooldownReleaseDate ? new Date(copy.cooldownReleaseDate) : null;
+    const release = copy.cooldownUntil ? new Date(copy.cooldownUntil) : null;
     const dated = !!release && !Number.isNaN(release.getTime());
     return (
       <span className="text-xs text-leaf">
-        {copy.cooldownReleaseDate
+        {copy.cooldownReleaseDate || copy.cooldownUntil
           ? dated
             ? `Back on the shelf ${formatShortDate(release)}`
             : "Back on the shelf soon"
@@ -152,7 +152,7 @@ export default function BookCopy({ copy, now }: { copy: PageCopy; now?: number }
   const out = !!copy.holder;
   const due = copy.holdEndDate ? new Date(copy.holdEndDate).getTime() : null;
   const overdue = out && due !== null && now !== undefined && due <= now;
-  const status = out ? "out" : copy.cooldownReleaseDate ? "resting" : "free";
+  const status = out ? "out" : copy.cooldownReleaseDate || copy.cooldownUntil ? "resting" : "free";
   const token = <CopyToken copyNumber={copy.copyNumber} status={status} overdue={overdue} />;
   return (
     <div className="flex w-24 flex-col items-center gap-2">
