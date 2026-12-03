@@ -115,7 +115,9 @@ export default function UploadHome() {
       else if (copies > LIMITS.copies) e.copies = `You can offer up to ${LIMITS.copies} copies.`;
       if (price === null || !(price > 0)) e.price = "Enter a price above $0.00.";
       else if (price > LIMITS.price) e.price = `Prices can be up to $${LIMITS.price}.`;
-      if (note.length > LIMITS.note) e.note = `The note can be up to ${LIMITS.note} characters.`;
+      // The API requires a message on every book ticket.
+      if (!note.trim()) e.note = "Tell the reviewer a little about this book.";
+      else if (note.length > LIMITS.note) e.note = `The note can be up to ${LIMITS.note} characters.`;
       return e;
     },
     [title, description, epub, cover, banner, copies, price, note],
@@ -432,7 +434,7 @@ export default function UploadHome() {
             </Group>
 
             <Group title="Note for the reviewer">
-              <Field id={fieldId("note")} label="Note" optional error={errors.note} count={{ value: note.length, max: LIMITS.note }} hint="Anything the reviewer should know about this book.">
+              <Field id={fieldId("note")} label="Note" error={errors.note} count={{ value: note.length, max: LIMITS.note }} hint="Anything the reviewer should know about this book.">
                 <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => touch("note")} />
               </Field>
             </Group>
