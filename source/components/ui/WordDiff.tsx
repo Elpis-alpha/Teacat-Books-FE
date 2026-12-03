@@ -58,9 +58,8 @@ export function diffWords(a: string, b: string): { before: Seg[]; after: Seg[] }
       const last = out[out.length - 1];
       if (isSpace && last?.changed) {
         // Whitespace between two changed words stays inside the highlight.
-        const next = T.slice(idx + 1).find((x) => /\S/.test(x));
-        const nextIdx = next !== undefined ? T.indexOf(next, idx + 1) : -1;
-        if (nextIdx >= 0 && changed.has(nextIdx)) {
+        // Tokens alternate between whitespace and words, so the next word is idx + 1.
+        if (idx + 1 < T.length && changed.has(idx + 1)) {
           last.text += t;
           return;
         }
