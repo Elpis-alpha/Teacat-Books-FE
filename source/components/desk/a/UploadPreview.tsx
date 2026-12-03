@@ -15,10 +15,10 @@ export type PreviewData = {
 export function UploadPreview({ data }: { data: PreviewData }) {
   const title = data.title.trim() || "Your title";
   return (
-    <div className="flex flex-col gap-5 rounded-card border border-line bg-card p-5 md:p-6">
-      <div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
+    <div className="@container flex flex-col gap-5 rounded-card border border-line bg-card p-5 md:p-6">
+      <div className="flex flex-col gap-5 @md:flex-row @md:gap-6">
         <Book src={data.coverUrl} title={title} author={data.author} size="md" tilt={false} className="shrink-0 self-start" />
-        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:pt-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-3 @md:pt-1">
           <p className={`line-clamp-3 font-display text-h3 ${data.title.trim() ? "text-ink" : "text-ink-3"}`}>{title}</p>
           <p className="text-sm text-ink-2">by {data.author}</p>
           {data.copies ? (

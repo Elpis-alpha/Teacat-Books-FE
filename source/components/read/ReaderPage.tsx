@@ -259,6 +259,13 @@ export default function ReaderPage({ data }: { data: ReaderInitialData }) {
     () => createPositionStore({ active: 0, percent: 0, bookPercent: 0, barsShown: true }),
     [],
   );
+  // Whole-book progress shown while the title page is on screen: where the reader left off.
+  const titlePercentRef = useRef(0);
+  titlePercentRef.current = isNewReader ? 0 : bookPercentAt(saved.chapter, saved.percent);
+  useEffect(() => {
+    const cur = store.get();
+    if (cur.active === 0 && cur.bookPercent !== titlePercentRef.current) store.set({ bookPercent: titlePercentRef.current });
+  });
   const saverRef = useRef<ProgressSaver | null>(null);
   const [nearEnd, setNearEnd] = useState(false);
 
@@ -284,6 +291,54 @@ export default function ReaderPage({ data }: { data: ReaderInitialData }) {
       saverRef.current = null;
     };
   }, [book._id, serverSaved.chapter, serverSaved.percent, data.access]);
+
+  // Late-loading images: the chapter HTML carries no image sizes, so an image
+  // that is still loading holds a placeholder box (`img[data-pending]`, see
+  // globals.css). Browsers with scroll anchoring (Chrome, Firefox) keep the
+  // reading place steady on their own; Safari does not, so when an image above
+  // the reading line settles we move the scroll by the height it gained.
+  useEffect(() => {
+    if (gate) return;
+    const root = mainRef.current;
+    if (!root) return;
+    const needsFix = typeof CSS !== "undefined" && !CSS.supports("overflow-anchor", "auto");
+    const reserved = new WeakMap<HTMLImageElement, number>();
+    const tag = (img: HTMLImageElement) => {
+      if (img.complete) return;
+      img.setAttribute("data-pending", "");
+      reserved.set(img, img.getBoundingClientRect().height);
+    };
+    const scan = (node: HTMLElement | Element) => node.querySelectorAll<HTMLImageElement>(".r-text img").forEach(tag);
+    scan(root);
+    const mo = new MutationObserver((records) => {
+      for (const r of records)
+        r.addedNodes.forEach((n) => {
+          if (n.nodeType !== 1) return;
+          const el = n as Element;
+          if (el instanceof HTMLImageElement && el.closest(".r-text")) tag(el);
+          else scan(el);
+        });
+    });
+    mo.observe(root, { childList: true, subtree: true });
+    const settle = (e: Event) => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement) || !img.hasAttribute("data-pending")) return;
+      const above = img.getBoundingClientRect().bottom < window.innerHeight * LINE;
+      const was = reserved.get(img) ?? 0;
+      img.removeAttribute("data-pending");
+      if (needsFix && above) {
+        const delta = img.getBoundingClientRect().height - was;
+        if (delta) window.scrollBy(0, delta);
+      }
+    };
+    document.addEventListener("load", settle, true);
+    document.addEventListener("error", settle, true);
+    return () => {
+      mo.disconnect();
+      document.removeEventListener("load", settle, true);
+      document.removeEventListener("error", settle, true);
+    };
+  }, [gate]);
 
   // Scroll: active chapter, percent, bars, hash, progress.
   useEffect(() => {
@@ -341,7 +396,7 @@ export default function ReaderPage({ data }: { data: ReaderInitialData }) {
       if (y < 40 || active === -1 || y + vh >= docH - 4) shown = true;
       lastY = y;
 
-      store.set({ active, percent, bookPercent: bookPercentAt(active, percent), barsShown: shown });
+      store.set({ active, percent, bookPercent: active === 0 ? titlePercentRef.current : bookPercentAt(active, percent), barsShown: shown });
 
       if (active > 0) {
         const pos = { chapter: active, percent };

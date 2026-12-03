@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { memo, useEffect, useRef, useState } from "react";
 import { getApiJson, postApiJson } from "@/source/api";
 import routes from "@/source/api/routes";
-import { BookCard, Button, Shelf, Skeleton, useConfirm, type BookCardBook } from "@/source/components/ui";
+import { BookCard, Button, Shelf, ShelfControls, Skeleton, useConfirm, useShelf, type BookCardBook } from "@/source/components/ui";
 import { copyNo, formatPrice } from "@/source/lib/format";
 import { notify } from "@/source/lib/notify";
 import { useAppDispatch, useAppSelector } from "@/source/store/hooks";
@@ -31,6 +31,7 @@ function EndPageImpl({ book, author, access, loan, canReview, near, onReturned }
   const hasReviewed = useAppSelector((s) => s.ui.hasReviewed === book._id);
   const [related, setRelated] = useState<BookCardBook[] | null>(null);
   const requested = useRef(false);
+  const shelf = useShelf();
 
   useEffect(() => {
     if (!near || requested.current) return;
@@ -96,7 +97,7 @@ function EndPageImpl({ book, author, access, loan, canReview, near, onReturned }
           {canReview && !hasReviewed && (
             <Button
               size="lg"
-              variant={access === "borrowed" ? "ghost" : "primary"}
+              variant={access === "borrowed" ? "secondary" : "primary"}
               leftIcon={<StarIcon />}
               onClick={() => dispatch(setModal({ active: true, type: "review-book", data: book._id }))}
             >
@@ -107,7 +108,10 @@ function EndPageImpl({ book, author, access, loan, canReview, near, onReturned }
         {hasReviewed && <p className="mt-4 text-sm text-ink-2">Thank you for your review. It appears once a librarian has read it.</p>}
 
         <div className="mt-20 w-full">
-          <h3 className="font-display text-h3 text-ink">More like this</h3>
+          <div className="flex items-center justify-between gap-4">
+            <h3 className="font-display text-h3 text-ink">More like this</h3>
+            <ShelfControls controller={shelf} />
+          </div>
           <div className="mt-6">
             {related === null ? (
               <div className="flex gap-6 overflow-hidden" aria-hidden>
@@ -119,7 +123,7 @@ function EndPageImpl({ book, author, access, loan, canReview, near, onReturned }
                 ))}
               </div>
             ) : related.length ? (
-              <Shelf label="More like this">
+              <Shelf controller={shelf} label="More like this">
                 {related.map((b) => (
                   <BookCard key={b._id} book={b} onShelf size="md" hide={{ tags: true }} />
                 ))}

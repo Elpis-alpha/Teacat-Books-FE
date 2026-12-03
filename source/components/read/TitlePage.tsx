@@ -2,6 +2,7 @@
 import { ListIcon, TextAaIcon } from "@phosphor-icons/react";
 import { memo } from "react";
 import { Book, Button, LoanMeter } from "@/source/components/ui";
+import { useMounted } from "@/source/lib/hooks";
 import { copyNo, formatShortDate, pluralize } from "@/source/lib/format";
 import type { ReaderBook, ReaderLoan } from "./types";
 
@@ -39,6 +40,8 @@ function TitlePageImpl({
   onContents,
   onSettings,
 }: Props) {
+  // Dates are formatted in the reader's own time zone, so only after mount (the server's zone differs).
+  const mounted = useMounted();
   return (
     <section
       id="title-page"
@@ -72,14 +75,15 @@ function TitlePageImpl({
           </Button>
           <p className="mt-3 text-sm text-ink-3 tabular-nums">
             {resume
-              ? `${Math.round(resume.bookPercent)}% read${resume.lastReadAt ? `, last opened ${formatShortDate(resume.lastReadAt)}` : ""}`
+              ? `${Math.round(resume.bookPercent)}% read${resume.lastReadAt && mounted ? `, last opened ${formatShortDate(resume.lastReadAt)}` : ""}`
               : `${pluralize(chapterCount, "chapter")}, ${readingTime(totalMinutes)}`}
           </p>
 
           {loan && (
             <div className="mt-8 w-full max-w-sm">
               <p className="mb-2 text-sm text-ink-2">
-                Copy No. {copyNo(loan.copyNumber)}, due back {formatShortDate(loan.dueAt)}
+                Copy No. {copyNo(loan.copyNumber)}
+                {mounted && `, due back ${formatShortDate(loan.dueAt)}`}
               </p>
               <LoanMeter borrowedAt={loan.borrowedAt} dueAt={loan.dueAt} />
             </div>

@@ -1064,6 +1064,10 @@ html[data-theme="dark"] .reader-scope[data-reader-tone="auto"] {
   cursor: zoom-in;
   background-color: var(--paper-sunk);
 }
+.r-text img[data-pending] {
+  width: 100%;
+  min-height: min(18rem, 50vh);
+}
 .r-text img:not([src]) {
   display: none;
 }

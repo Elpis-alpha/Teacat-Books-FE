@@ -14,11 +14,11 @@ import type { BookReviewInterface } from "@/source/types/states";
 
 const covers = new Map<string, string | null>();
 
-/** The pending-review list only carries the book title; fetch its cover once per book. */
-function useCover(bookId: string) {
+/** The pending-review list now carries `book.mainImage`; older back ends do not, so fetch the cover once per book. */
+function useCover(bookId: string, given?: string) {
   const [src, setSrc] = useState<string | null | undefined>(covers.get(bookId));
   useEffect(() => {
-    if (!bookId || covers.has(bookId)) return;
+    if (given || !bookId || covers.has(bookId)) return;
     let alive = true;
     getApiJson<{ book?: { mainImage?: string } }>(routes.book.one(bookId)).then((res) => {
       const v = res.error ? null : (res.book?.mainImage ?? null);
@@ -28,8 +28,8 @@ function useCover(bookId: string) {
     return () => {
       alive = false;
     };
-  }, [bookId]);
-  return src ?? undefined;
+  }, [bookId, given]);
+  return given ?? src ?? undefined;
 }
 
 type Props = {
@@ -46,7 +46,7 @@ const ReviewToManage = forwardRef<HTMLLIElement, Props>(function ReviewToManage(
 
   const book = typeof review.book === "string" ? { _id: review.book, title: "Book" } : review.book;
   const user = typeof review.user === "string" ? { _id: review.user, name: "Reader", avatar: "" } : review.user;
-  const cover = useCover(book?._id ?? "");
+  const cover = useCover(book?._id ?? "", (book as { mainImage?: string } | undefined)?.mainImage);
 
   const decide = async (approve: boolean) => {
     if (busy) return;
