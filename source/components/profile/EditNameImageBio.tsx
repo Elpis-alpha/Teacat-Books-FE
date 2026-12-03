@@ -108,8 +108,8 @@ const EditNameImageBio = () => {
 
   return (
     <ProfileSection id="profile" title="Profile" description="What other readers see on your public profile.">
-      <div className="flex flex-col gap-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+      <div className="grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-14">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6 lg:flex-col lg:items-start lg:gap-5">
           <div className="relative size-24 shrink-0">
             {preview ? (
               <img src={preview} alt="" className="size-24 rounded-full object-cover" />
@@ -160,7 +160,7 @@ const EditNameImageBio = () => {
           </div>
         </div>
 
-        <form onSubmit={save} noValidate className="flex max-w-xl flex-col gap-5">
+        <form onSubmit={save} noValidate className="flex max-w-2xl flex-col gap-5">
           {errors.form && (
             <Callout tone="stamp" role="alert">
               {errors.form}

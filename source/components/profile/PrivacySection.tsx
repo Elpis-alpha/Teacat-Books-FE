@@ -32,7 +32,7 @@ const PrivacySection = () => {
 
   return (
     <ProfileSection id="privacy" title="Privacy">
-      <div className="flex max-w-xl flex-col gap-4">
+      <div className="flex max-w-3xl flex-col gap-4">
         {error && (
           <Callout tone="stamp" role="alert">
             {error}

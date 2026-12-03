@@ -29,17 +29,12 @@ const LegalLayout = ({
     <main id="main" tabIndex={-1} className="container-page flex-1 pb-16 pt-8 focus:outline-none md:pb-24 md:pt-12">
       <div className="mx-auto grid max-w-[74rem] gap-12 xl:grid-cols-[minmax(0,46rem)_15rem] xl:justify-center xl:gap-20">
         <div className="min-w-0">
-          <PageHeader
-            title={title}
-            description={description}
-            meta={
-              updated ? (
-                <p className="text-sm text-ink-3">
-                  Last updated <time dateTime={updated.toISOString()}>{formatDate(updated)}</time>
-                </p>
-              ) : undefined
-            }
-          />
+          <PageHeader title={title} description={description} />
+          {updated && (
+            <p className="mt-3 text-sm text-ink-3">
+              Last updated <time dateTime={updated.toISOString()}>{formatDate(updated)}</time>
+            </p>
+          )}
           <article data-legal-body className="mt-8 border-t border-line pt-2 font-reading text-read text-ink md:mt-10">
             {children}
           </article>

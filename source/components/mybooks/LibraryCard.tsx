@@ -18,7 +18,7 @@ type Props = {
 const MONTH_YEAR = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" });
 
 /**
- * The reader's library card: ruled lines like an index card, the name and
+ * The reader's library card: a ruled foot like an index card, the name and
  * member-since date, and the three numbers from get-me. A stat the API did
  * not send is left out.
  */
@@ -35,12 +35,7 @@ export function LibraryCard({ name, avatar, me, loading, onLoan }: Props) {
       aria-label="Your library card"
       className="relative overflow-hidden rounded-card border border-line bg-card shadow-rest"
     >
-      {/* ruled lines: decorative, behind the content */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 top-[4.75rem] opacity-30 [background-image:repeating-linear-gradient(to_bottom,transparent_0,transparent_31px,var(--color-line)_31px,var(--color-line)_32px)]"
-      />
-      <div className="relative flex flex-col">
+      <div className="flex flex-col">
         <div className="flex flex-col gap-4 border-b border-line-strong px-5 py-5 sm:flex-row sm:items-center sm:justify-between md:px-8">
           <div className="flex min-w-0 items-center gap-4">
             <Avatar src={avatar} name={name} size={56} />
@@ -71,6 +66,12 @@ export function LibraryCard({ name, avatar, me, loading, onLoan }: Props) {
             </div>
           ))}
         </dl>
+
+        {/* the blank ruled lines at the foot of an index card: decorative, never behind text */}
+        <div
+          aria-hidden
+          className="hidden h-[4.5rem] border-t border-line-strong opacity-60 sm:block [background-image:repeating-linear-gradient(to_bottom,transparent_0,transparent_23px,var(--color-line)_23px,var(--color-line)_24px)]"
+        />
       </div>
     </section>
   );

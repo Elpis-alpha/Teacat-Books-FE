@@ -65,7 +65,8 @@ const EditPassword = () => {
 
   return (
     <ProfileSection id="sign-in" title="Sign-in" description="How you get into your account.">
-      <div className="flex max-w-xl flex-col gap-8">
+      <div className="grid gap-8 lg:grid-cols-2 lg:gap-14">
+        <div className="flex max-w-xl flex-col gap-8">
         <Field label="Email" hint={isPassword ? "You sign in with a password." : "You sign in with Google."}>
           <Input value={mail.email} readOnly type="email" autoComplete="email" />
         </Field>
@@ -107,7 +108,8 @@ const EditPassword = () => {
           </form>
         )}
 
-        <div className="flex flex-col items-start gap-3 border-t border-line pt-8">
+        </div>
+        <div className="flex flex-col items-start gap-3 border-t border-line pt-8 lg:border-l lg:border-t-0 lg:pl-14 lg:pt-0">
           <h3 className="font-display text-h3 text-ink">Devices</h3>
           <p className="text-sm text-ink-2">Signed in on a shared or lost device? End every session, including this one.</p>
           <Button variant="secondary" leftIcon={<SignOutIcon />} onClick={() => setConfirmAll(true)}>

@@ -101,7 +101,7 @@ const AuthorStatus = () => {
 
   return (
     <ProfileSection id="author" title="Publishing" description="Authors can list books for readers to borrow and buy.">
-      <div className="flex max-w-xl flex-col gap-5">
+      <div className="flex max-w-3xl flex-col gap-5">
         {status === "in-active" && mode !== "apply" && (
           <div className="flex flex-col items-start gap-4">
             <p className="text-ink-2">

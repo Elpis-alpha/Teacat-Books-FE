@@ -105,7 +105,7 @@ const EditSocials = () => {
 
   return (
     <ProfileSection id="connected" title="Connected accounts" description="Link accounts to sign in faster and show them on your public profile.">
-      <div className="flex max-w-xl flex-col gap-4">
+      <div className="flex max-w-3xl flex-col gap-4">
         {error && (
           <Callout tone="stamp" role="alert">
             {error}

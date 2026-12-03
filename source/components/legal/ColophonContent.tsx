@@ -16,7 +16,7 @@ const ColophonContent = () => (
     </LegalText>
 
     <LegalHeading>Typefaces</LegalHeading>
-    <LegalText>Three families, each with one job, all free to use under the SIL Open Font License.</LegalText>
+    <LegalText>Three families set the site, each with one job, all free to use under the SIL Open Font License.</LegalText>
     <ul className="mt-6 flex flex-col divide-y divide-line border-y border-line font-sans">
       {FONTS.map((f) => (
         <li key={f.name} className="flex flex-col gap-1 py-5">
@@ -30,6 +30,10 @@ const ColophonContent = () => (
         </li>
       ))}
     </ul>
+
+    <LegalText>
+      The reader offers two more choices of face, loaded only on the reading page: Atkinson Hyperlegible, designed by the Braille Institute with Applied Design Works for low-vision readers, and Miller and Proxima, bundled with the site.
+    </LegalText>
 
     <LegalHeading>Photography</LegalHeading>
     <LegalText>Photographs come from Unsplash and are used under its licence. Thank you to the photographers.</LegalText>
