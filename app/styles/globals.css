@@ -459,7 +459,8 @@
   }
 }
 
-/* Theme switch: colours animate only inside this window. */
+/* Theme switch fallback, for browsers without view transitions
+   (source/lib/theme.tsx): colours animate only inside this window. */
 html.theme-switching,
 html.theme-switching *,
 html.theme-switching *::before,
@@ -780,6 +781,24 @@ html.theme-switching *::after {
 @keyframes vt-book-old {
   0%, 70% { opacity: 1; }
   100% { opacity: 0; }
+}
+
+/* Theme switch (source/lib/theme.tsx): the new theme fades in over the old one,
+   300 ms. Named elements (a book cover on the book page) fade with the page
+   instead of using the cover-morph timing. */
+html.theme-vt::view-transition-group(*) {
+  animation-duration: 300ms;
+}
+html.theme-vt::view-transition-old(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-vt::view-transition-new(*) {
+  animation: vt-theme-in 300ms var(--ease-in-out) both;
+  mix-blend-mode: normal;
+}
+@keyframes vt-theme-in {
+  from { opacity: 0; }
 }
 
 /* ------------------------------------------------------------------------ */

@@ -57,16 +57,17 @@ function readPreference(): ThemePreference {
 }
 
 let switchTimer: ReturnType<typeof setTimeout> | undefined;
+let flipToken = 0;
 
-function apply(pref: ThemePreference, animate: boolean): ResolvedTheme {
-  const resolved = pref === "system" ? systemTheme() : pref;
+/** Theme cross-fade length; matches `html.theme-vt` and `.theme-switching` in globals.css. */
+const SWITCH_MS = 300;
+
+type DocWithVT = Document & {
+  startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+};
+
+function flip(pref: ThemePreference, resolved: ResolvedTheme) {
   const root = document.documentElement;
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (animate && !reduce && root.getAttribute("data-theme") !== resolved) {
-    root.classList.add("theme-switching");
-    clearTimeout(switchTimer);
-    switchTimer = setTimeout(() => root.classList.remove("theme-switching"), 300);
-  }
   root.setAttribute("data-theme", resolved);
   root.style.colorScheme = resolved;
   const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
@@ -81,6 +82,47 @@ function apply(pref: ThemePreference, animate: boolean): ResolvedTheme {
       m.setAttribute("content", THEME_COLORS[resolved]);
     }
   });
+}
+
+/**
+ * Apply a preference and return what ends up on screen. With `animate` the
+ * change cross-fades (design system 2): a root view transition where the
+ * browser has one, otherwise colour transitions on every element for 300 ms.
+ * Under reduced motion the switch is instant.
+ */
+function apply(pref: ThemePreference, animate: boolean): ResolvedTheme {
+  const resolved = pref === "system" ? systemTheme() : pref;
+  const root = document.documentElement;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const changes = root.getAttribute("data-theme") !== resolved;
+  const token = ++flipToken;
+  if (!animate || reduce || !changes) {
+    flip(pref, resolved);
+    return resolved;
+  }
+
+  const doc = document as DocWithVT;
+  // A cover morph owns the view transition while it runs; use the fallback then.
+  if (doc.startViewTransition && root.dataset.vt !== "active") {
+    root.classList.add("theme-vt");
+    const vt = doc.startViewTransition(() => flip(pref, resolved));
+    vt.finished.finally(() => {
+      if (token === flipToken) root.classList.remove("theme-vt");
+    });
+    return resolved;
+  }
+
+  // Fallback: turn the colour transitions on, let that style apply for a frame,
+  // then flip, so every colour has a "before" value to transition from.
+  root.classList.add("theme-switching");
+  clearTimeout(switchTimer);
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (token !== flipToken) return;
+      flip(pref, resolved);
+      switchTimer = setTimeout(() => root.classList.remove("theme-switching"), SWITCH_MS + 50);
+    }),
+  );
   return resolved;
 }
 
