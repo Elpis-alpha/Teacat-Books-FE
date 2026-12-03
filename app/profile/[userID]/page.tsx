@@ -1,29 +1,31 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { cache } from "react";
 import { getApiJson } from "@/source/api";
 import routes from "@/source/api/routes";
-import PublicProfilePage, { type PublicUser } from "@/source/components/profile/PublicProfilePage";
+import PublicProfilePage from "@/source/components/profile/PublicProfilePage";
 import type { BookCardBook } from "@/source/components/ui";
-import { tokenCookieName } from "@/source/config";
+import { JsonLd } from "@/source/components/seo/JsonLd";
+import { abs, excerpt, pageMeta } from "@/source/lib/seo";
+import { loadUser } from "./data";
 
 type Params = { params: Promise<{ userID: string }> };
 
-const loadUser = cache(async (userID: string) => {
-  if (!/^[a-f0-9]{24}$/i.test(userID)) return null;
-  const token = (await cookies()).get(tokenCookieName)?.value;
-  const res = await getApiJson<{ user: PublicUser }>(routes.user.one(userID), token);
-  return res.error || !res.user?.id ? null : res.user;
-});
-
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const user = await loadUser((await params).userID);
-  if (!user) return { title: "Reader not found", robots: { index: false } };
-  return {
-    title: user.name,
-    description: user.bio ? user.bio.slice(0, 160) : `${user.name} on Teacat Books.`,
-  };
+  const { userID } = await params;
+  const user = await loadUser(userID);
+  if (!user) notFound();
+  const title = user.isAuthor ? `${user.name}, author on Teacat Books` : `${user.name} on Teacat Books`;
+  const description = excerpt(user.bio, 155) || `${user.name} on Teacat Books.`;
+  return pageMeta({
+    title,
+    description,
+    path: `/profile/${userID}`,
+    absolute: true,
+    siteImage: false,
+    og: { type: "profile" },
+    // Only authors are worth indexing; readers' pages stay private.
+    robots: user.isAuthor ? { index: true, follow: true } : { index: false, follow: true },
+  });
 }
 
 export default async function Page({ params }: Params) {
@@ -42,5 +44,27 @@ export default async function Page({ params }: Params) {
       bookCount = res.count ?? books.length;
     }
   }
-  return <PublicProfilePage user={user} books={books} bookCount={bookCount} />;
+  const url = abs(`/profile/${userID}`);
+  const person = {
+    "@type": "Person",
+    name: user.name,
+    url,
+    ...(user.avatar ? { image: user.avatar } : {}),
+    ...(user.bio ? { description: user.bio } : {}),
+  };
+  return (
+    <>
+      {user.isAuthor && (
+        <JsonLd
+          data={{
+            "@context": "https://schema.org",
+            "@type": "ProfilePage",
+            url,
+            mainEntity: person,
+          }}
+        />
+      )}
+      <PublicProfilePage user={user} books={books} bookCount={bookCount} />
+    </>
+  );
 }
