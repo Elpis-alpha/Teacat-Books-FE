@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useDragControls, type PanInfo } from "motion/r
 import { useCallback, useState } from "react";
 import { cn } from "@/source/lib/cn";
 import { useIsMobile } from "@/source/lib/hooks/useMediaQuery";
+import { useReturnFocus } from "@/source/lib/hooks/useReturnFocus";
 import { dialog, sheet } from "@/source/lib/motion";
 import { IconButton } from "./IconButton";
 
@@ -85,6 +86,7 @@ export function Dialog({
   const isMobile = useIsMobile();
   const drag = useDragControls();
   const variants = isMobile ? sheet("bottom") : dialog;
+  const returnFocus = useReturnFocus(open);
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     if (dismissible && (info.offset.y > 120 || info.velocity.y > 600)) setOpen(false);
@@ -103,6 +105,7 @@ export function Dialog({
               <RD.Content
                 forceMount
                 asChild
+                onCloseAutoFocus={trigger ? undefined : returnFocus}
                 onEscapeKeyDown={(e) => !dismissible && e.preventDefault()}
                 onPointerDownOutside={(e) => !dismissible && e.preventDefault()}
                 onInteractOutside={(e) => !dismissible && e.preventDefault()}

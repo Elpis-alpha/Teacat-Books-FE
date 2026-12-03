@@ -4,6 +4,7 @@ import * as RD from "@radix-ui/react-dialog";
 import { AnimatePresence, motion, useDragControls, type PanInfo } from "motion/react";
 import { useCallback, useState } from "react";
 import { cn } from "@/source/lib/cn";
+import { useReturnFocus } from "@/source/lib/hooks/useReturnFocus";
 import { sheet } from "@/source/lib/motion";
 import { IconButton } from "./IconButton";
 
@@ -85,6 +86,7 @@ export function Sheet({
   const variants = sheet(side);
   const drag = useDragControls();
   const bottom = side === "bottom";
+  const returnFocus = useReturnFocus(open);
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     if (info.offset.y > 120 || info.velocity.y > 600) setOpen(false);
@@ -105,7 +107,7 @@ export function Sheet({
               forceMount
               asChild
               onOpenAutoFocus={onOpenAutoFocus}
-              onCloseAutoFocus={onCloseAutoFocus}
+              onCloseAutoFocus={onCloseAutoFocus ?? (trigger ? undefined : returnFocus)}
               onInteractOutside={onInteractOutside}
             >
               <motion.div
