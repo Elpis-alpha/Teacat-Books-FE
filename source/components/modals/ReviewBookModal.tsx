@@ -1,176 +1,152 @@
-import {
-  FormEventHandler,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import ModalOverflow from "./ModalOverflow";
-import { useAppDispatch, useAppSelector } from "@/source/store/hooks";
-import { animateModal } from "@/source/helpers/gsap.config";
-import { setHasReviewed, setModal } from "@/source/store/slice/UIslice";
+"use client";
+import { AnimatePresence, motion } from "motion/react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { postApiJson } from "@/source/api";
 import routes from "@/source/api/routes";
-import { FaTimes } from "react-icons/fa";
-import gsap from "gsap";
-import toast from "react-hot-toast";
-import StarRating from "../reusable/StarRating";
-import TextInput from "../reusable/TextInput";
-import { ClipLoader } from "react-spinners";
+import type { PageBook } from "@/source/components/books/book/types";
+import { bookCache, loadBook } from "@/source/components/books/book/utils";
+import {
+  Book,
+  Button,
+  Callout,
+  Field,
+  ModalShell,
+  RatingInput,
+  Textarea,
+  useModalSlot,
+} from "@/source/components/ui";
+import { authorOf } from "@/source/lib/format";
+import { fade } from "@/source/lib/motion";
+import { useAppDispatch } from "@/source/store/hooks";
+import { setHasReviewed } from "@/source/store/slice/UIslice";
 
-const ReviewBookModal = () => {
+const MAX_CHARS = 5000;
+
+export default function ReviewBookModal() {
+  const { data: bookId = "", close } = useModalSlot();
+  const router = useRouter();
   const dispatch = useAppDispatch();
-  const { modal } = useAppSelector((state) => state.ui);
-
-  const mainRef = useRef<HTMLDivElement>(null);
-  const hasAnimated = useRef(false);
-
+  const [book, setBook] = useState<PageBook | null>(() => bookCache.get(bookId) ?? null);
   const [stars, setStars] = useState(0);
-  const [_reviewText, setReviewText] = useState("");
-  const [processing, setProcessing] = useState({
-    on: "" as "reviewing" | "",
-    data: "",
-  });
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<{ stars?: string; text?: string; form?: string }>({});
+  const [done, setDone] = useState<null | "rating" | "review">(null);
 
-  useLayoutEffect(() => {
-    if (!modal.active || modal.type !== "review-book" || !modal.data) {
-      hasAnimated.current = false;
-      return;
-    }
-    if (hasAnimated.current) return;
-    if (!mainRef.current) return;
-
-    hasAnimated.current = true;
-    gsap.fromTo(mainRef.current, animateModal.in.from, animateModal.in.to);
-  }, [modal]);
-
-  const exitWithAnimation = () => {
-    if (!mainRef.current) return;
-
-    gsap.to(mainRef.current, {
-      ...animateModal.out,
-      onComplete: () => {
-        hasFetchedBefore.current = false;
-        setStars(0);
-        setReviewText("");
-        dispatch(setModal({ active: false }));
-      },
-    });
-  };
-
-  const hasFetchedBefore = useRef(false);
   useEffect(() => {
-    if (
-      modal.active &&
-      modal.type === "review-book" &&
-      modal.data &&
-      !hasFetchedBefore.current
-    ) {
-      hasFetchedBefore.current = true;
-      // do something
-    }
-  }, [modal]);
+    if (book || !bookId) return;
+    let alive = true;
+    loadBook(bookId).then((b) => alive && setBook(b));
+    return () => {
+      alive = false;
+    };
+  }, [book, bookId]);
 
-  const reviewBook: FormEventHandler<HTMLFormElement> = async (e) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const reviewText = _reviewText.trim();
+    const reviewText = text.trim();
+    const next: typeof errors = {};
+    if (stars < 1) next.stars = "Choose a rating from one to five stars.";
+    if (reviewText.length > MAX_CHARS) next.text = `Keep the review under ${MAX_CHARS.toLocaleString("en-US")} characters.`;
+    setErrors(next);
+    if (next.stars || next.text) return;
 
-    if (stars < 1) {
-      toast.error("Please rate the book before submitting your review.");
-      return;
-    } else if (stars > 5) {
-      toast.error("You can't rate a book more than 5 stars.");
-      return;
-    } else if (!modal.active) {
-      toast.error("Modal is not active.");
-      return;
-    } else if (modal.type !== "review-book") {
-      toast.error("Invalid modal type.");
-      return;
-    } else if (!modal.data) {
-      toast.error("Invalid Book.");
+    setBusy(true);
+    const res = await postApiJson<{ review: unknown }>(routes.book.review.review, {
+      bookID: bookId,
+      rating: stars,
+      reviewText,
+    });
+    setBusy(false);
+    if (res.error || !res.review) {
+      const msg = res.errorMessage || "We could not post your review. Try again.";
+      if (/inappropriate/i.test(msg)) setErrors({ text: "The review has words we cannot publish. Reword it and try again." });
+      else setErrors({ form: msg });
       return;
     }
-
-    setProcessing({ on: "reviewing", data: "" });
-
-    try {
-      const response = await postApiJson(routes.book.review.review, {
-        bookID: modal.data,
-        rating: stars,
-        reviewText: reviewText,
-      });
-      if (response.error || !response.review) {
-        toast.error(response.errorMessage || "Failed to review book.");
-      } else {
-        toast.success("Book reviewed successfully.");
-        dispatch(setHasReviewed(modal.data));
-        exitWithAnimation();
-      }
-    } catch (e) {
-      console.error(e);
-      toast.error("Failed to review book.");
-    }
-
-    setProcessing({ on: "", data: "" });
+    dispatch(setHasReviewed(bookId));
+    setDone(reviewText ? "review" : "rating");
+    router.refresh();
   };
 
-  if (!modal.active) return <></>;
-  if (modal.type !== "review-book") return <></>;
-  if (!modal.data) return <></>;
+  const author = book ? authorOf(book) : null;
 
   return (
-    <div className="fixed left-0 right-0 bottom-0 top-[0px] bg-[#DBDBDB]/[0.01] backdrop-blur-[10px] z-[90] flex justify-center p-5">
-      <div
-        ref={mainRef}
-        className="gsap-init m-auto w-full max-w-[458px] rounded-[24px] bg-sub-bg shadow-lg py-8 px-6"
-      >
-        <div className="">
-          <h1 className="text-2xl font-bold text-sub-head">Review Book</h1>
-          <form
-            onSubmit={reviewBook}
-            className="flex flex-col items-center justify-center gap-2 mt-4"
-          >
-            <div className="w-full pb-2">
-              <StarRating
+    <ModalShell
+      title={done ? "Thanks for reviewing" : "Review this book"}
+      description={done ? undefined : book ? `${book.title}${author ? `, by ${author.name}` : ""}` : undefined}
+      centered={!!done}
+      dismissible={!busy}
+      footer={
+        done ? (
+          <Button onClick={close}>Done</Button>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={close} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="submit" form="review-form" loading={busy} loadingText="Posting…">
+              Post review
+            </Button>
+          </>
+        )
+      }
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        {done ? (
+          <motion.div key="done" {...fade} className="flex flex-col items-center gap-4 pb-2 text-center" role="status">
+            {book && <Book src={book.mainImage} title={book.title} author={author?.name} size="sm" />}
+            <p className="max-w-[36ch] text-body text-ink-2 text-pretty">
+              {done === "review"
+                ? "Your review will appear on the book page once a moderator approves it. Your rating counts from then too."
+                : "Your rating counts now. You can see it on the book page."}
+            </p>
+          </motion.div>
+        ) : (
+          <motion.form key="form" {...fade} id="review-form" onSubmit={submit} noValidate className="flex flex-col gap-6">
+            {errors.form && (
+              <Callout tone="stamp" role="alert">
+                {errors.form}
+              </Callout>
+            )}
+            <div>
+              <RatingInput
                 value={stars}
-                onInput={processing.on ? undefined : setStars}
-                max={5}
-                className="text-3xl w-[35px]"
+                onChange={(v) => {
+                  setStars(v);
+                  if (errors.stars) setErrors((e) => ({ ...e, stars: undefined }));
+                }}
+                disabled={busy}
               />
-            </div>
-            <TextInput
-              label="Review"
-              placeholder="Write a review"
-              value={_reviewText}
-              onChange={setReviewText}
-              isTextArea
-              rows={5}
-              readonly={!!processing.on}
-            />
-            <button
-              type="submit"
-              disabled={!!processing.on}
-              className="bg-highlight hover:bg-highlight-dark text-white p-3 rounded-xl w-full flex items-center justify-center gap-2"
-            >
-              {processing.on === "reviewing" ? "Reviewing" : "Reveiw"}
-              {processing.on === "reviewing" && (
-                <ClipLoader size={20} color="#fff" />
+              {errors.stars && (
+                <p role="alert" className="mt-1 text-sm text-stamp">
+                  {errors.stars}
+                </p>
               )}
-            </button>
-          </form>
-        </div>
-
-        <button
-          onClick={() => exitWithAnimation()}
-          className="absolute shake top-4 right-4 text-2xl"
-        >
-          <FaTimes />
-        </button>
-      </div>
-      <ModalOverflow />
-    </div>
+            </div>
+            <Field
+              label="Your review"
+              optional
+              hint="Written reviews appear after a moderator approves them."
+              error={errors.text}
+              count={{ value: text.length, max: MAX_CHARS }}
+            >
+              <Textarea
+                prose
+                rows={5}
+                value={text}
+                disabled={busy}
+                placeholder="What stayed with you?"
+                onChange={(e) => {
+                  setText(e.target.value);
+                  if (errors.text) setErrors((er) => ({ ...er, text: undefined }));
+                }}
+              />
+            </Field>
+          </motion.form>
+        )}
+      </AnimatePresence>
+    </ModalShell>
   );
-};
-
-export default ReviewBookModal;
+}

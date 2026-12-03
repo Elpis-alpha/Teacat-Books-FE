@@ -1,283 +1,282 @@
 "use client";
-import {
-  BookInterface,
-  BookReviewNormalInterface,
-  SimpleBookPageReview,
-} from "@/source/types/states";
-import StarRating from "../reusable/StarRating";
-import { useEffect, useRef, useState } from "react";
-import { getApiJson } from "@/source/api";
+import { PencilSimpleLineIcon, StarIcon } from "@phosphor-icons/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useRef, useState } from "react";
+import { getApiJson, unwrap } from "@/source/api";
 import routes from "@/source/api/routes";
-import PaginatedItems from "../reusable/PaginatedItems";
-import { ClipLoader } from "react-spinners";
-import ReviewItem from "./ReviewItem";
-import toast from "react-hot-toast";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  Pagination,
+  Rating,
+  Skeleton,
+  Tag,
+  TextSkeleton,
+} from "@/source/components/ui";
+import { useRequireSignIn, useUser } from "@/source/lib/auth";
+import { cn } from "@/source/lib/cn";
+import { formatNumber, pluralize } from "@/source/lib/format";
+import { useMounted, usePaginated } from "@/source/lib/hooks";
+import { dur, ease, fade, listItem } from "@/source/lib/motion";
+import { useAppDispatch, useAppSelector } from "@/source/store/hooks";
+import { setModal } from "@/source/store/slice/UIslice";
+import type { SimpleBookPageReview } from "@/source/types/states";
+import type { PageBook, PageMyData } from "./book/types";
+import ReviewItem, { type ReviewItemData } from "./ReviewItem";
 
-const ReviewsContainer = ({
+const PAGE_SIZE = 5;
+const STARS = [5, 4, 3, 2, 1] as const;
+
+type ReviewsRes = { reviews: ReviewItemData[]; count: number };
+
+function Histogram({
   review,
-  book,
+  total,
+  selected,
+  onSelect,
 }: {
   review: SimpleBookPageReview;
-  book: BookInterface;
+  total: number;
+  selected: number | null;
+  onSelect: (stars: number | null) => void;
+}) {
+  return (
+    <ul className="flex flex-col gap-1" aria-label="Ratings by stars">
+      {STARS.map((n, i) => {
+        const count = review[String(n) as keyof SimpleBookPageReview] || 0;
+        const ratio = total > 0 ? count / total : 0;
+        const on = selected === n;
+        return (
+          <li key={n}>
+            <button
+              type="button"
+              aria-pressed={on}
+              disabled={count === 0 && !on}
+              onClick={() => onSelect(on ? null : n)}
+              aria-label={`${n} ${n === 1 ? "star" : "stars"}: ${pluralize(count, "rating")}${on ? ", showing these" : ""}`}
+              className={cn(
+                "group grid min-h-9 w-full grid-cols-[2.5rem_1fr_2.5rem] items-center gap-3 rounded-control px-2 text-sm",
+                "transition-colors duration-(--dur-1) ease-out",
+                "enabled:hover:bg-paper-sunk disabled:cursor-default",
+                on && "bg-tea-soft/70 enabled:hover:bg-tea-soft",
+              )}
+            >
+              <span className="inline-flex items-center gap-1 tabular-nums text-ink-2">
+                {n}
+                <StarIcon weight="fill" size={12} className="text-tea" />
+              </span>
+              <span className="relative h-2 overflow-hidden rounded-full bg-paper-sunk">
+                <motion.span
+                  className="absolute inset-0 origin-left rounded-full bg-tea"
+                  initial={{ scaleX: 0 }}
+                  whileInView={{ scaleX: ratio }}
+                  viewport={{ once: true }}
+                  transition={{ duration: dur[4], ease: ease.out, delay: i * 0.04 }}
+                />
+              </span>
+              <span className={cn("text-right tabular-nums", on ? "font-semibold text-ink" : "text-ink-3")}>
+                {formatNumber(count)}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ReviewSkeletons() {
+  return (
+    <div aria-busy="true" className="divide-y divide-line">
+      <span className="sr-only">Loading reviews</span>
+      {Array.from({ length: 3 }, (_, i) => (
+        <div key={i} className="grid grid-cols-[auto_1fr] gap-x-4 py-6">
+          <Skeleton shape="circle" className="size-10" />
+          <div className="flex flex-col gap-2.5">
+            <Skeleton shape="text" className="h-4 w-40" />
+            <Skeleton shape="text" className="h-3 w-24" />
+            <TextSkeleton lines={3} className="mt-2 max-w-[60ch]" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const ReviewsContainer = ({
+  book,
+  review,
+  myData,
+  signedIn,
+}: {
+  book: PageBook;
+  review: SimpleBookPageReview;
+  myData: PageMyData;
+  signedIn: boolean;
 }) => {
-  const [data, setData] = useState({
-    available: false,
-    loading: true,
-    error: "Failed to fetch reviews",
-    reviews: [],
+  const [stars, setStars] = useState<number | null>(null);
+  const { user } = useUser();
+  const dispatch = useAppDispatch();
+  const requireSignIn = useRequireSignIn();
+  const hasReviewed = useAppSelector((s) => s.ui.hasReviewed);
+  const listTop = useRef<HTMLDivElement>(null);
+  // The signed-in user is known only in the browser.
+  const mounted = useMounted();
+
+  const total = STARS.reduce((sum, n) => sum + (review[String(n) as keyof SimpleBookPageReview] || 0), 0);
+  const average = total > 0 ? STARS.reduce((s, n) => s + n * (review[String(n) as keyof SimpleBookPageReview] || 0), 0) / total : 0;
+
+  const list = usePaginated<ReviewItemData>({
+    pageSize: PAGE_SIZE,
+    deps: [book._id, stars, book.numberOfReviews, myData.review?._id ?? null],
+    fetcher: async ({ limit, skip }) => {
+      const res = unwrap(
+        await getApiJson<ReviewsRes>(routes.book.review.all(limit, skip, "stars:desc", null, false, stars, book._id)),
+      );
+      return { items: res.reviews, total: res.count };
+    },
   });
 
-  // pagination logic
-  const _page = useRef(0);
-  const [count, setCount] = useState(0);
-  const [resetPagination, setResetPagination] = useState(false);
-  useEffect(() => {
-    if (resetPagination) setResetPagination(false);
-  }, [resetPagination]);
+  const own = myData.review ?? null;
+  const items = list.items.filter((r) => !(own && user && r.user._id === user._id));
+  const canWrite = !own && hasReviewed !== book._id;
+  const reason = typeof myData.canReview === "string" ? myData.canReview : null;
 
-  useEffect(() => {
-    const fetchReviews = async () => {
-      setData({
-        available: false,
-        loading: true,
-        error: "Failed to fetch reviews",
-        reviews: [],
-      });
-
-      try {
-        const response = await getApiJson(
-          routes.book.review.all(
-            limit,
-            0,
-            "stars:desc",
-            null,
-            false,
-            null,
-            book._id
-          )
-        );
-        if (response.error || !response.reviews) {
-          setData({
-            available: false,
-            loading: false,
-            error: response.errorMessage || "Failed to fetch reviews",
-            reviews: [],
-          });
-        } else {
-          setData({
-            available: true,
-            loading: false,
-            error: "",
-            reviews: response.reviews,
-          });
-
-          if (typeof response.count === "number") {
-            setCount(response.count);
-          }
-        }
-      } catch (e) {
-        console.error(e);
-        setData({
-          available: false,
-          loading: false,
-          error: "Failed to fetch reviews",
-          reviews: [],
-        });
-      }
-    };
-
-    fetchReviews();
-  }, [book._id]);
-
-  const fetchReviews = async (page: number) => {
-    if (data.loading)
-      return toast.error("Please wait for the current request to finish.");
-
-    setData({
-      available: false,
-      loading: true,
-      error: "Failed to fetch reviews",
-      reviews: [],
-    });
-
-    try {
-      const response = await getApiJson(
-        routes.book.review.all(
-          limit,
-          page * limit,
-          "stars:desc",
-          null,
-          false,
-          null,
-          book._id
-        )
-      );
-      if (response.error || !response.reviews) {
-        setData({
-          available: false,
-          loading: false,
-          error: response.errorMessage || "Failed to fetch reviews",
-          reviews: [],
-        });
-      } else {
-        setData({
-          available: true,
-          loading: false,
-          error: "",
-          reviews: response.reviews,
-        });
-
-        _page.current = page;
-        if (typeof response.count === "number") {
-          setCount(response.count);
-        }
-      }
-    } catch (e) {
-      console.error(e);
-      setData({
-        available: false,
-        loading: false,
-        error: "Failed to fetch reviews",
-        reviews: [],
-      });
-    }
-  };
+  const writeAction = canWrite ? (
+    !signedIn || myData.canReview === true ? (
+      <Button
+        variant="secondary"
+        leftIcon={<PencilSimpleLineIcon />}
+        onClick={() => {
+          if (!requireSignIn()) return;
+          dispatch(setModal({ active: true, type: "review-book", data: book._id }));
+        }}
+      >
+        Write a review
+      </Button>
+    ) : reason ? (
+      <p className="max-w-[34ch] text-sm text-ink-3 text-pretty md:text-right">{reason.replace(/\.?$/, ".")}</p>
+    ) : null
+  ) : null;
 
   return (
-    <div className="py-[120px] w-full px-6 md:px-10 xl:px-16">
-      <div className="max-w-[1640px] mx-auto">
-        <div className="flex items-start flex-col sm:flex-row max-sm:gap-10">
-          <div className="w-full sm:w-[300px] xl:w-[500px] flex flex-wrap flex-row sm:flex-col gap-y-0 gap-x-6">
-            <p className="font-proxima font-bold text-5xl">
-              {book.averageRating.toFixed(1)}
-            </p>
-            <div className="mt-5 flex-1">
-              <StarRating
-                value={book.averageRating}
-                className="2xl:w-[26px] 2xl:text-2xl text-lg w-[20px]"
-              />
-              <p className="text-base xl:text-xl line-clamp-1 mt-3">
-                {book.numberOfReviews} review
-                {book.numberOfReviews !== 1 && "s"}
-              </p>
-            </div>
-          </div>
-          <div className="flex-1 text-base xl:text-xl flex flex-col xl:gap-1 w-full">
-            <button className="flex items-center gap-5 xl:gap-8">
-              <p>5</p>
-              <div className="w-full bg-white/40 h-2 xl:h-3 rounded-full">
-                <div
-                  className="h-full bg-[#ffd700] rounded-full max-w-full"
-                  style={{
-                    width: `${
-                      book.numberOfReviews <= 0
-                        ? 0
-                        : (review[5] / book.numberOfReviews) * 100
-                    }%`,
-                  }}
-                ></div>
-              </div>
-            </button>
-            <button className="flex items-center gap-5 xl:gap-8">
-              <p>4</p>
-              <div className="w-full bg-white/40 h-2 xl:h-3 rounded-full">
-                <div
-                  className="h-full bg-[#ffd700] rounded-full max-w-full"
-                  style={{
-                    width: `${
-                      book.numberOfReviews <= 0
-                        ? 0
-                        : (review[4] / book.numberOfReviews) * 100
-                    }%`,
-                  }}
-                ></div>
-              </div>
-            </button>
-            <button className="flex items-center gap-5 xl:gap-8">
-              <p>3</p>
-              <div className="w-full bg-white/40 h-2 xl:h-3 rounded-full">
-                <div
-                  className="h-full bg-[#ffd700] rounded-full max-w-full"
-                  style={{
-                    width: `${
-                      book.numberOfReviews <= 0
-                        ? 0
-                        : (review[3] / book.numberOfReviews) * 100
-                    }%`,
-                  }}
-                ></div>
-              </div>
-            </button>
-            <button className="flex items-center gap-5 xl:gap-8">
-              <p>2</p>
-              <div className="w-full bg-white/40 h-2 xl:h-3 rounded-full">
-                <div
-                  className="h-full bg-[#ffd700] rounded-full max-w-full"
-                  style={{
-                    width: `${
-                      book.numberOfReviews <= 0
-                        ? 0
-                        : (review[2] / book.numberOfReviews) * 100
-                    }%`,
-                  }}
-                ></div>
-              </div>
-            </button>
-            <button className="flex items-center gap-5 xl:gap-8">
-              <p>1</p>
-              <div className="w-full bg-white/40 h-2 xl:h-3 rounded-full">
-                <div
-                  className="h-full bg-[#ffd700] rounded-full max-w-full"
-                  style={{
-                    width: `${
-                      book.numberOfReviews <= 0
-                        ? 0
-                        : (review[1] / book.numberOfReviews) * 100
-                    }%`,
-                  }}
-                ></div>
-              </div>
-            </button>
-          </div>
-        </div>
-        <div className="w-full flex-1 flex flex-col items-center justify-center gap-5 sm:gap-10 mx-auto mt-10 sm:mt-20">
-          <div className="w-full flex-1">
-            {data.loading ? (
-              <div className="w-full items-center justify-center flex px-5 py-46">
-                <ClipLoader color="#fff" size={40} />
-              </div>
-            ) : data.available ? (
-              data.reviews.length === 0 ? (
-                <div className="w-full items-center justify-center flex p-5">
-                  <p>No reviews found{_page.current > 0 && " on this page"}</p>
-                </div>
-              ) : (
-                <div className="w-full flex flex-col gap-4 sm:gap-6">
-                  {data.reviews.map((review: BookReviewNormalInterface) => (
-                    <ReviewItem key={review._id} review={review} />
-                  ))}
-                </div>
-              )
-            ) : (
-              <div className="w-full items-center justify-center flex px-5 py-46">
-                <p>{data.error || "An Error Occured"}</p>
-              </div>
-            )}
-          </div>
-          <div className="w-full ">
-            <PaginatedItems
-              count={count}
-              itemsPerPage={limit}
-              pageChange={(x) => fetchReviews(x)}
-              reset={resetPagination}
-              disabled={data.loading}
-            />
-          </div>
-        </div>
+    <section id="reviews" aria-labelledby="reviews-title" className="scroll-mt-[calc(var(--topbar-h)+1.5rem)]">
+      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <h2 id="reviews-title" className="font-display text-h3 text-ink md:text-[1.625rem] md:leading-[1.2]">
+          Reviews
+        </h2>
+        {writeAction}
       </div>
-    </div>
+
+      <div className="grid gap-6 rounded-card border border-line bg-card p-5 sm:grid-cols-[11rem_1fr] sm:gap-8 md:p-6">
+        <div className="flex items-center gap-4 sm:flex-col sm:items-start sm:justify-center sm:gap-2">
+          <p className="font-display text-[3.25rem] leading-none text-ink tabular-nums">
+            {total > 0 ? average.toFixed(1) : "–"}
+          </p>
+          <div className="flex flex-col gap-1">
+            <Rating value={average} size="lg" />
+            <p className="text-sm text-ink-3">{total > 0 ? pluralize(total, "rating") : "No ratings yet"}</p>
+          </div>
+        </div>
+        <Histogram review={review} total={total} selected={stars} onSelect={setStars} />
+      </div>
+
+      {total > 0 && (
+        <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Show reviews with">
+          <Tag title="All" slug="all" href={null} size="sm" selected={stars === null} onClick={() => setStars(null)} />
+          {STARS.map((n) => (
+            <Tag
+              key={n}
+              title={`${n} ${n === 1 ? "star" : "stars"}`}
+              slug={String(n)}
+              href={null}
+              size="sm"
+              selected={stars === n}
+              onClick={() => setStars(stars === n ? null : n)}
+            />
+          ))}
+        </div>
+      )}
+
+      {own && user && mounted && (stars === null || stars === own.stars) && (
+        <ReviewItem
+          className="mt-6"
+          own={{ status: own.status }}
+          review={{
+            _id: own._id,
+            stars: own.stars,
+            reviewText: own.reviewText,
+            user: { _id: user._id, name: user.name, avatar: user.avatar },
+          }}
+        />
+      )}
+
+      <div ref={listTop} className="mt-2 scroll-mt-[calc(var(--topbar-h)+1.5rem)]">
+        <AnimatePresence mode="wait" initial={false}>
+          {list.status === "loading" ? (
+            <motion.div key="loading" {...fade}>
+              <ReviewSkeletons />
+            </motion.div>
+          ) : list.status === "error" ? (
+            <motion.div key="error" {...fade} className="pt-6">
+              <ErrorState
+                compact
+                title="We could not load the reviews."
+                description={list.error}
+                onRetry={list.refetch}
+              />
+            </motion.div>
+          ) : list.status === "empty" || (items.length === 0 && list.page === 0) ? (
+            <motion.div key={`empty-${stars}`} {...fade} className="pt-6">
+              <EmptyState
+                size="inline"
+                as="h3"
+                title={stars ? `No ${stars}-star reviews.` : "No written reviews yet."}
+                description={
+                  stars
+                    ? "Try another rating, or show them all."
+                    : canWrite && (myData.canReview === true || !signedIn)
+                      ? "Be the first to say what you thought."
+                      : "Reviews appear here once readers write them."
+                }
+                action={
+                  stars ? (
+                    <Button variant="secondary" onClick={() => setStars(null)}>
+                      Show all reviews
+                    </Button>
+                  ) : undefined
+                }
+              />
+            </motion.div>
+          ) : (
+            <motion.ul
+              key={`list-${stars}-${list.page}`}
+              className={cn("divide-y divide-line transition-opacity duration-(--dur-2)", list.isRefreshing && "opacity-60")}
+            >
+              {items.map((r, i) => (
+                <motion.li key={r._id} {...listItem(i)}>
+                  <ReviewItem review={r} />
+                </motion.li>
+              ))}
+            </motion.ul>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {list.pageCount > 1 && (list.status === "ready" || list.isRefreshing) && (
+        <Pagination
+          className="mt-6"
+          page={list.page}
+          pageCount={list.pageCount}
+          onPageChange={list.setPage}
+          disabled={list.isRefreshing}
+          scrollTarget={listTop}
+          aria-label="Review pages"
+        />
+      )}
+    </section>
   );
 };
 
 export default ReviewsContainer;
-const limit = 5;

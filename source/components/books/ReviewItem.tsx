@@ -1,61 +1,109 @@
-import { BookReviewNormalInterface } from "@/source/types/states";
-import SafeImage from "../reusable/SafeImage";
-import { ClipLoader } from "react-spinners";
-import StarRating from "../reusable/StarRating";
+"use client";
+import { useEffect, useId, useRef, useState } from "react";
+import { Avatar, Badge, Rating, RoleBadge, roleOf } from "@/source/components/ui";
+import { cn } from "@/source/lib/cn";
+
+export type ReviewItemData = {
+  _id: string;
+  stars: number;
+  reviewText?: string;
+  user: {
+    _id: string;
+    name: string;
+    avatar: string;
+    isAdmin?: boolean;
+    isAuthor?: boolean;
+  };
+};
 
 type ReviewItemProps = {
-  review: BookReviewNormalInterface;
+  review: ReviewItemData;
+  /** Pinned own review: "Your review" and its moderation status. */
+  own?: { status: "pending" | "approved" | "rejected" };
+  className?: string;
 };
-const ReviewItem = (props: ReviewItemProps) => {
-  const { review } = props;
+
+const statusBadge = {
+  pending: { tone: "tea" as const, label: "Waiting for approval" },
+  rejected: { tone: "stamp" as const, label: "Not approved" },
+  approved: null,
+};
+
+/** One review: who, their role, the stars and the text (clamped at six lines). */
+export default function ReviewItem({ review, own, className }: ReviewItemProps) {
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const [clamped, setClamped] = useState(false);
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const text = review.reviewText?.trim();
+
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    const check = () => setClamped(el.scrollHeight > el.clientHeight + 2);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text]);
+
+  const badge = own ? statusBadge[own.status] : null;
+
   return (
-    <div className="flex items-start flex-col sm:flex-row max-sm:gap-4">
-      <div className="w-full sm:w-[300px] xl:w-[500px] flex items-center gap-y-0 gap-x-5 pr-8">
-        <div className="xl:w-[100px] h-[65px] w-[65px] xl:h-[100px] rounded-full overflow-hidden">
-          <SafeImage
-            src={makeImageSmaller(review.user.avatar)}
-            alt={review.user.name}
-            className="w-full h-full z-20 absolute inset-0 object-cover"
-          />
-          <div className="absolute inset-0 bg-black/50 w-full h-full flex items-center justify-center z-10">
-            <ClipLoader color="#fff" size={30} />
-          </div>
+    <article
+      className={cn(
+        "grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 py-6",
+        own && "rounded-card border border-line bg-card px-5",
+        className,
+      )}
+      aria-label={own ? "Your review" : `Review by ${review.user.name}`}
+    >
+      <Avatar src={review.user.avatar} name={review.user.name} size={40} />
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-semibold text-ink">{own ? "Your review" : review.user.name}</span>
+          {!own && <RoleBadge role={roleOf(review.user)} />}
+          {badge && (
+            <Badge tone={badge.tone} size="sm">
+              {badge.label}
+            </Badge>
+          )}
         </div>
-        <div className="flex-1 w-full">
-          <h4 className="line-clamp-1 font-bold text-sm xl:text-xl">
-            {review.user.name}
-          </h4>
-          <p
-            className={
-              "text-sm xl:text-base line-clamp-1 mt-2 py-0.5 xl:py-0.5 xl:px-3 px-2 rounded-lg inline-flex " +
-              (review.user.isAdmin
-                ? "bg-[#FF00DD]/30"
-                : review.user.isAuthor
-                ? "bg-[#00E5FF]/30"
-                : "bg-[#00FF00]/30")
-            }
-          >
-            {review.user.isAdmin
-              ? "Admin"
-              : review.user.isAuthor
-              ? "Author"
-              : "Reader"}
-          </p>
-        </div>
+        <Rating value={review.stars} size="sm" className="mt-1.5" />
+        {text ? (
+          <>
+            <p
+              id={id}
+              ref={textRef}
+              className={cn(
+                "measure-read mt-3 whitespace-pre-line font-reading text-read text-ink-2 text-pretty",
+                !open && "line-clamp-6",
+              )}
+            >
+              {text}
+            </p>
+            {(clamped || open) && (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={id}
+                onClick={() => setOpen((v) => !v)}
+                className="mt-1 inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-leaf hover:underline"
+              >
+                {open ? "Show less" : "Read more"}
+              </button>
+            )}
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-ink-3">Rated without a written review.</p>
+        )}
+        {own?.status === "pending" && (
+          <p className="mt-3 text-sm text-ink-3">Only you can see it until a moderator approves it.</p>
+        )}
+        {own?.status === "rejected" && (
+          <p className="mt-3 text-sm text-ink-3">A moderator did not approve the text. Only you can see it.</p>
+        )}
       </div>
-      <div className="flex-1 text-base xl:text-lg flex flex-col gap-2 xl:gap-3 w-full sm:pt-5 pb-5">
-        <div className="">
-          <StarRating
-            value={review.stars}
-            className="2xl:w-[26px] 2xl:text-2xl text-lg w-[20px]"
-          />
-        </div>
-        <p>{review.reviewText || "No Review Text"}</p>
-      </div>
-    </div>
+    </article>
   );
-};
-export default ReviewItem;
-const makeImageSmaller = (imageURL = "c") => {
-  return imageURL.replace("/upload/", `/upload/c_scale,w_200/`);
-};
+}

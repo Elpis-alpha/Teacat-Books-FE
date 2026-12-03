@@ -1,328 +1,414 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import ModalOverflow from "./ModalOverflow";
-import { useAppDispatch, useAppSelector } from "@/source/store/hooks";
-import { animateModal } from "@/source/helpers/gsap.config";
-import { setModal } from "@/source/store/slice/UIslice";
-import { BookCopyInterface } from "@/source/types/states";
-import { getApiJson } from "@/source/api";
+"use client";
+import { BookOpenTextIcon } from "@phosphor-icons/react";
+import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getApiJson, postApiJson, unwrap } from "@/source/api";
 import routes from "@/source/api/routes";
-import { FaTimes } from "react-icons/fa";
-import gsap from "gsap";
-import { ClipLoader } from "react-spinners";
-import BookCopy from "../reusable/BookCopy";
-import PaginatedItems from "../reusable/PaginatedItems";
-import { format } from "date-fns";
-import toast from "react-hot-toast";
+import type { CopiesResponse, PageBook, PageCopy } from "@/source/components/books/book/types";
+import { bookCache, loadBook } from "@/source/components/books/book/utils";
+import { CopyCaption, CopyToken } from "@/source/components/reusable/BookCopy";
+import {
+  Book,
+  Button,
+  Callout,
+  ErrorState,
+  LoanSlip,
+  ModalShell,
+  Pagination,
+  SegmentedControl,
+  Skeleton,
+  Tooltip,
+  useModalSlot,
+} from "@/source/components/ui";
+import { useUser } from "@/source/lib/auth";
+import { authorOf, copyNo, formatDate, formatShortDate, loanState, toDate } from "@/source/lib/format";
+import { usePaginated } from "@/source/lib/hooks";
+import { dur, ease, fade, fadeRise } from "@/source/lib/motion";
+import { useAppDispatch } from "@/source/store/hooks";
+import { updateMyBooks } from "@/source/store/slice/UIslice";
 
-const BorrowBookModal = () => {
-  const dispatch = useAppDispatch();
-  const { modal } = useAppSelector((state) => state.ui);
+const PAGE_SIZE = 20;
+type Tab = "free" | "out";
+type Loan = { copyNumber: number; borrowedAt: string; dueAt: string };
 
-  const mainRef = useRef<HTMLDivElement>(null);
-  const hasAnimated = useRef(false);
+/** "Book was just borrowed by another user." and friends: the copy is gone. */
+const LOST_RACE = /just borrowed|already borrowed|on cooldown/i;
+const HAS_LOAN = /already have a book on loan/i;
 
-  const [lockdown, setLockdown] = useState<null | number>(null);
-  const [hasBorrowed, setHasBorrowed] = useState(false);
-  const userID = useAppSelector((state) => state.user.data?._id);
-
-  const [showTaken, setShowTaken] = useState(false);
-  const [processing, setProcessing] = useState({
-    on: "" as "borrowing" | "",
-    data: "",
-  });
-
-  // pagination logic
-  const _page = useRef(0);
-  const [count, setCount] = useState(0);
-  const [resetPagination, setResetPagination] = useState(false);
-  useEffect(() => {
-    if (resetPagination) setResetPagination(false);
-  }, [resetPagination]);
-
-  const [data, setData] = useState({
-    available: false,
-    loading: true,
-    error: "Failed to fetch book copies",
-    copies: [],
-  });
-
-  useLayoutEffect(() => {
-    if (!modal.active || modal.type !== "borrow-book" || !modal.data) {
-      hasAnimated.current = false;
-      return;
-    }
-    if (hasAnimated.current) return;
-    if (!mainRef.current) return;
-
-    hasAnimated.current = true;
-    gsap.fromTo(mainRef.current, animateModal.in.from, animateModal.in.to);
-  }, [modal]);
-
-  const exitWithAnimation = () => {
-    if (!mainRef.current) return;
-
-    gsap.to(mainRef.current, {
-      ...animateModal.out,
-      onComplete: () => {
-        hasFetchedBefore.current = false;
-        setResetPagination(true);
-        _page.current = 0;
-        setCount(0);
-        setShowTaken(false);
-        setProcessing({ on: "", data: "" });
-        setLockdown(null);
-        setData({
-          error: "Failed to fetch book copies",
-          available: false,
-          loading: true,
-          copies: [],
-        });
-        dispatch(setModal({ active: false }));
-      },
-    });
-  };
-
-  const hasFetchedBefore = useRef(false);
-  useEffect(() => {
-    const fetchCopies = async (bookID: string) => {
-      setData({
-        available: false,
-        loading: true,
-        error: "Failed to fetch tickets",
-        copies: [],
-      });
-
-      try {
-        const response = await getApiJson(
-          routes.book.copies(
-            limit,
-            0,
-            // "cooldownReleaseDate:asc || copyNumber:asc",
-            "copyNumber:asc",
-            bookID,
-            false,
-            userID || null
-          )
-        );
-        if (response.error || !response.copies) {
-          console.error(response);
-          setData({
-            available: false,
-            loading: false,
-            error: response.errorMessage || "Failed to fetch book copies",
-            copies: [],
-          });
-        } else {
-          setData({
-            available: true,
-            loading: false,
-            error: "",
-            copies: response.copies,
-          });
-
-          if (typeof response.count === "number") {
-            setCount(response.count);
-          }
-
-          if (response.lockdown) {
-            const ll = new Date(response.lockdown).getTime();
-            if (!isNaN(ll)) setLockdown(ll);
-          }
-
-          if (response.hasBorrowed) {
-            setHasBorrowed(true);
-          }
-        }
-      } catch (error) {
-        console.error(error);
-        setData({
-          available: false,
-          loading: false,
-          error: "Failed to fetch book copies",
-          copies: [],
-        });
-      }
-    };
-
-    if (
-      modal.active &&
-      modal.type === "borrow-book" &&
-      modal.data &&
-      !hasFetchedBefore.current
-    ) {
-      hasFetchedBefore.current = true;
-      fetchCopies(modal.data);
-    }
-  }, [modal, userID]);
-
-  const fetchCopies = async (page: number, bookID: string, taken: boolean) => {
-    if (data.loading)
-      return toast.error("Please wait for the current request to finish.");
-
-    setData({
-      available: false,
-      loading: true,
-      error: "Failed to fetch book copies",
-      copies: [],
-    });
-
-    try {
-      const response = await getApiJson(
-        routes.book.copies(
-          limit,
-          page * limit,
-          // "cooldownReleaseDate:asc || copyNumber:asc",
-          "copyNumber:asc",
-          bookID,
-          taken,
-          null
-        )
-      );
-      if (response.error || !response.copies) {
-        setData({
-          available: false,
-          loading: false,
-          error: response.errorMessage || "Failed to fetch book copies",
-          copies: [],
-        });
-      } else {
-        setData({
-          available: true,
-          loading: false,
-          error: "",
-          copies: response.copies,
-        });
-
-        _page.current = page;
-        if (typeof response.count === "number") {
-          setCount(response.count);
-        }
-      }
-    } catch (e) {
-      console.error(e);
-      setData({
-        available: false,
-        loading: false,
-        error: "Failed to fetch book copies",
-        copies: [],
-      });
-    }
-  };
-
-  if (!modal.active) return <></>;
-  if (modal.type !== "borrow-book") return <></>;
-  if (!modal.data) return <></>;
-
-  return (
-    <div className="fixed left-0 right-0 bottom-0 top-[0px] bg-[#DBDBDB]/[0.01] backdrop-blur-[10px] z-[90] flex justify-center p-5">
-      <div
-        ref={mainRef}
-        className="gsap-init m-auto w-full max-w-[458px] rounded-[24px] bg-sub-bg shadow-lg py-8 px-6"
-      >
-        <div className="w-full font-proxima flex gap-4">
-          <button
-            disabled={data.loading || !!processing.on || !showTaken}
-            onClick={() => {
-              if (showTaken) {
-                setResetPagination(true);
-                fetchCopies(0, modal.data || "", false).catch(() => {});
-                setShowTaken(false);
-              }
-            }}
-            className={`${
-              showTaken
-                ? "bg-white/10 hover:bg-white/40"
-                : "bg-white text-black"
-            } py-1 px-5 sm:px-7 rounded-lg text-base block`}
-          >
-            Available
-          </button>
-          <button
-            disabled={data.loading || !!processing.on || showTaken}
-            onClick={() => {
-              if (!showTaken) {
-                setResetPagination(true);
-                fetchCopies(0, modal.data || "", true).catch(() => {});
-                setShowTaken(true);
-              }
-            }}
-            className={`${
-              showTaken
-                ? "bg-white text-black"
-                : "bg-white/10 hover:bg-white/40"
-            } py-1 px-5 sm:px-7 rounded-lg text-base block`}
-          >
-            Taken
-          </button>
+function BookLine({ book }: { book: PageBook | null }) {
+  if (!book) {
+    return (
+      <div className="flex items-center gap-4">
+        <Skeleton className="h-[84px] w-14 rounded-cover" />
+        <div className="flex flex-1 flex-col gap-2">
+          <Skeleton shape="text" className="h-4 w-3/4" />
+          <Skeleton shape="text" className="h-3 w-1/2" />
         </div>
-        {lockdown && lockdown > Date.now() && (
-          <div className="w-full items-center justify-center flex pt-5 px-4">
-            <p>
-              You are on borrowing cooldown. Please wait until{" "}
-              <span className="font-bold">
-                {format(lockdown, "MMMM d 'at' h:mm a")}
-              </span>
-            </p>
-          </div>
-        )}
-        {hasBorrowed && (
-          <div className="w-full items-center justify-center flex pt-5 px-4">
-            <p>
-              You are already borrowing a book. Please return the book you are
-              borrowing to borrow another.
-            </p>
-          </div>
-        )}
-        <div className="w-full flex-1 py-6 px-4">
-          {data.loading ? (
-            <div className="w-full items-center justify-center flex p-5">
-              <ClipLoader color="#fff" size={40} />
-            </div>
-          ) : data.available ? (
-            data.copies.length === 0 ? (
-              <div className="w-full items-center justify-center flex p-5">
-                <p>
-                  No book copies found{_page.current > 0 && " on this page"}
-                </p>
-              </div>
-            ) : (
-              <div className="w-full grid grid-cols-1 gap-4 sm:gap-6">
-                {data.copies.map((copy: BookCopyInterface) => (
-                  <BookCopy
-                    key={copy._id}
-                    processingState={[processing, setProcessing]}
-                    copy={copy}
-                    exit={exitWithAnimation}
-                  />
-                ))}
-              </div>
-            )
-          ) : (
-            <div className="w-full items-center justify-center flex p-5">
-              <p>{data.error || "An Error Occured"}</p>
-            </div>
-          )}
-        </div>
-        <div className="w-full ">
-          <PaginatedItems
-            count={count}
-            itemsPerPage={limit}
-            pageChange={(x) => fetchCopies(x, modal.data || "", showTaken)}
-            reset={resetPagination}
-            disabled={data.loading || !!processing.on}
-          />
-        </div>
-        <button
-          onClick={() => exitWithAnimation()}
-          className="absolute shake top-4 right-4 text-2xl"
-        >
-          <FaTimes />
-        </button>
       </div>
-      <ModalOverflow />
+    );
+  }
+  const author = authorOf(book);
+  return (
+    <div className="flex items-center gap-4">
+      <Book src={book.mainImage} title={book.title} author={author?.name} size="xs" />
+      <div className="min-w-0">
+        <p className="font-semibold leading-snug text-ink text-balance">{book.title}</p>
+        {author && <p className="mt-0.5 text-sm text-ink-2">by {author.name}</p>}
+        <p className="mt-1.5 text-sm text-ink-3">Free for 14 days. It returns itself on the due date.</p>
+      </div>
     </div>
   );
-};
+}
 
-export default BorrowBookModal;
-const limit = 5;
+function TokenSkeletons() {
+  return (
+    <div aria-busy="true" className="flex flex-wrap gap-3">
+      <span className="sr-only">Loading copies</span>
+      {Array.from({ length: 5 }, (_, i) => (
+        <Skeleton key={i} className="h-[84px] w-16 rounded-slip" />
+      ))}
+    </div>
+  );
+}
+
+/** The success moment: the slip is placed, then stamped. */
+function Stamped({ loan, book }: { loan: Loan; book: PageBook | null }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    // Let the choosing view finish leaving before the paper lands.
+    const t = setTimeout(() => setReady(true), 80);
+    return () => clearTimeout(t);
+  }, []);
+  const slip = (stamp: boolean) => (
+    <LoanSlip
+      copyNumber={loan.copyNumber}
+      totalCopies={book?.totalCopies}
+      bookTitle={book?.title}
+      borrowedAt={loan.borrowedAt}
+      dueAt={loan.dueAt}
+      state={loanState(loan.dueAt)}
+      stampOnMount={stamp}
+      tilted
+    />
+  );
+  return (
+    <div className="flex flex-col items-center gap-6 px-1 pb-2 pt-6 text-center">
+      <div className="relative flex w-full justify-center">
+        {!ready ? (
+          <div className="invisible w-full max-w-[340px]" aria-hidden>
+            {slip(false)}
+          </div>
+        ) : (
+          <motion.div
+            className="flex w-full justify-center"
+            initial={{ opacity: 0, y: -8, scale: 1.02 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: dur[1], ease: ease.out }}
+          >
+            {slip(true)}
+          </motion.div>
+        )}
+      </div>
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={ready ? { opacity: 1, y: 0 } : undefined}
+        transition={{ duration: dur[3], ease: ease.out, delay: 0.34 }}
+        className="flex flex-col items-center gap-2"
+      >
+        <p className="font-display text-h3 text-ink" role="status">
+          It’s yours until {formatShortDate(loan.dueAt)}.
+        </p>
+        <p className="max-w-[38ch] text-sm text-ink-2 text-pretty">
+          Copy No. {copyNo(loan.copyNumber)} returns itself at midnight UTC on {formatDate(loan.dueAt)}. You can
+          return it sooner from the book page or My books.
+        </p>
+      </motion.div>
+    </div>
+  );
+}
+
+export default function BorrowBookModal() {
+  const { data: bookId = "", close } = useModalSlot();
+  const router = useRouter();
+  const dispatch = useAppDispatch();
+  const { user } = useUser();
+
+  const [book, setBook] = useState<PageBook | null>(() => bookCache.get(bookId) ?? null);
+  const [tab, setTab] = useState<Tab>("free");
+  const [selected, setSelected] = useState<number | null>(null);
+  const [gone, setGone] = useState<number[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ tone: "stamp" | "tea"; text: string } | null>(null);
+  const [hasLoan, setHasLoan] = useState(false);
+  const [loan, setLoan] = useState<Loan | null>(null);
+  const tokenRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
+
+  useEffect(() => {
+    if (book || !bookId) return;
+    let alive = true;
+    loadBook(bookId).then((b) => alive && setBook(b));
+    return () => {
+      alive = false;
+    };
+  }, [book, bookId]);
+
+  const list = usePaginated<PageCopy, CopiesResponse>({
+    pageSize: PAGE_SIZE,
+    deps: [bookId, tab],
+    enabled: !!bookId,
+    fetcher: async ({ limit, skip }) => {
+      const res = unwrap(
+        await getApiJson<CopiesResponse>(
+          routes.book.copies(limit, skip, "copyNumber:asc", bookId, tab === "out", user?._id ?? null),
+        ),
+      );
+      return { items: res.copies, total: res.count, meta: res };
+    },
+  });
+
+  const lockEnd = toDate(user?.borrowLockdownEndsAt);
+  const cooldown = lockEnd && lockEnd.getTime() > Date.now() ? lockEnd : null;
+  const alreadyBorrowing = hasLoan || !!list.meta?.hasBorrowed;
+  const blocked = alreadyBorrowing || !!cooldown;
+
+  const choosable = useMemo(
+    () =>
+      tab === "free"
+        ? list.items.filter((c) => !c.holder && !c.cooldownReleaseDate && !gone.includes(c.copyNumber))
+        : [],
+    [list.items, tab, gone],
+  );
+
+  // Preselect the lowest free number, so the primary button works at once.
+  useEffect(() => {
+    if (blocked || tab !== "free") return;
+    if (selected !== null && choosable.some((c) => c.copyNumber === selected)) return;
+    setSelected(choosable[0]?.copyNumber ?? null);
+  }, [choosable, selected, blocked, tab]);
+
+  const outCount = book ? Math.max(0, book.totalCopies - book.availableCopies) : null;
+  const freeCount = book ? book.availableCopies : null;
+
+  const borrow = async () => {
+    if (selected === null || busy || blocked) return;
+    setBusy(true);
+    setError(null);
+    const copyNumber = selected;
+    const res = await postApiJson<{ bookCopy: PageCopy }>(routes.book.borrow, { bookID: bookId, copyNumber });
+    setBusy(false);
+    if (res.error || !res.bookCopy) {
+      const msg = res.errorMessage || "We could not borrow this copy. Try again.";
+      if (LOST_RACE.test(msg)) {
+        setError({ tone: "stamp", text: `Someone borrowed copy No. ${copyNo(copyNumber)} a moment ago. Pick another.` });
+        setGone((g) => [...g, copyNumber]);
+        setSelected(null);
+        list.refetch();
+        router.refresh();
+      } else if (HAS_LOAN.test(msg)) {
+        setHasLoan(true);
+      } else {
+        setError({ tone: "stamp", text: msg });
+      }
+      return;
+    }
+    const c = res.bookCopy;
+    setLoan({
+      copyNumber: c.copyNumber,
+      borrowedAt: c.holdStartDate || new Date().toISOString(),
+      dueAt: c.holdEndDate || new Date(Date.now() + 14 * 864e5).toISOString(),
+    });
+    dispatch(updateMyBooks());
+    router.refresh();
+  };
+
+  const onTokenKey = (e: React.KeyboardEvent<HTMLButtonElement>, copyNumber: number) => {
+    const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"];
+    if (!keys.includes(e.key) || choosable.length === 0) return;
+    e.preventDefault();
+    const idx = choosable.findIndex((c) => c.copyNumber === copyNumber);
+    let next = idx;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (idx + 1) % choosable.length;
+    if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (idx - 1 + choosable.length) % choosable.length;
+    if (e.key === "Home") next = 0;
+    if (e.key === "End") next = choosable.length - 1;
+    const n = choosable[next].copyNumber;
+    setSelected(n);
+    tokenRefs.current.get(n)?.focus();
+  };
+
+  const choose = (
+    <div className="flex flex-col gap-5">
+      <h2 className="pr-10 font-display text-h3 text-ink" aria-hidden>
+        Borrow a copy
+      </h2>
+      <BookLine book={book} />
+
+      {alreadyBorrowing && (
+        <Callout tone="tea">
+          You already have a book on loan. Return it to borrow this one.{" "}
+          <Link href="/my-books" onClick={close} className="font-semibold text-leaf underline underline-offset-4">
+            Go to My books
+          </Link>
+        </Callout>
+      )}
+      {!alreadyBorrowing && cooldown && (
+        <Callout tone="tea">You can borrow again on {formatDate(cooldown)}.</Callout>
+      )}
+      {error && (
+        <Callout tone={error.tone} role="alert">
+          {error.text}
+        </Callout>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p id="choose-copy" className="text-sm font-semibold text-ink">
+          {tab === "free" ? "Choose a copy" : "Out on loan"}
+        </p>
+        <SegmentedControl<Tab>
+          aria-label="Which copies to show"
+          size="sm"
+          value={tab}
+          onValueChange={(v) => {
+            setTab(v);
+            setError(null);
+          }}
+          options={[
+            { value: "free", label: freeCount === null ? "On the shelf" : `On the shelf (${freeCount})` },
+            { value: "out", label: outCount === null ? "Out" : `Out (${outCount})` },
+          ]}
+        />
+      </div>
+
+      <div className="min-h-[96px]">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={`${tab}-${list.status === "loading" ? "l" : "r"}`} {...fade}>
+            {list.status === "loading" ? (
+              <TokenSkeletons />
+            ) : list.status === "error" ? (
+              <ErrorState compact title="We could not load the copies." description={list.error} onRetry={list.refetch} />
+            ) : list.status === "empty" ? (
+              <p className="rounded-card bg-paper-sunk px-4 py-5 text-sm text-ink-2">
+                {tab === "free"
+                  ? "Every copy is out right now. Check the Out tab to see when each one is due back."
+                  : "Every copy is on the shelf."}
+              </p>
+            ) : tab === "free" ? (
+              <div
+                role="radiogroup"
+                aria-labelledby="choose-copy"
+                aria-disabled={blocked || undefined}
+                className={list.isRefreshing ? "flex flex-wrap gap-3 pt-2 opacity-60" : "flex flex-wrap gap-3 pt-2"}
+              >
+                {list.items.map((c) => {
+                  const resting = !!c.cooldownReleaseDate;
+                  const isGone = gone.includes(c.copyNumber) || !!c.holder;
+                  const disabled = blocked || resting || isGone || busy;
+                  const token = (
+                    <CopyToken
+                      key={c._id}
+                      ref={(el) => {
+                        if (el) tokenRefs.current.set(c.copyNumber, el);
+                        else tokenRefs.current.delete(c.copyNumber);
+                      }}
+                      copyNumber={c.copyNumber}
+                      status={isGone ? "out" : resting ? "resting" : "free"}
+                      selected={!blocked && selected === c.copyNumber}
+                      disabled={disabled}
+                      tabIndex={selected === c.copyNumber || (selected === null && c === choosable[0]) ? 0 : -1}
+                      onKeyDown={(e) => onTokenKey(e, c.copyNumber)}
+                      onSelect={() => {
+                        setSelected(c.copyNumber);
+                        setError(null);
+                      }}
+                      label={`Copy No. ${copyNo(c.copyNumber)}${resting ? ", resting after its last loan" : ""}${isGone ? ", just borrowed" : ""}`}
+                    />
+                  );
+                  return resting ? (
+                    <Tooltip key={c._id} content="Resting after its last loan">
+                      {token}
+                    </Tooltip>
+                  ) : (
+                    token
+                  );
+                })}
+              </div>
+            ) : (
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-x-2 gap-y-5 pt-2">
+                {list.items.map((c) => {
+                  const due = c.holdEndDate ? new Date(c.holdEndDate).getTime() : null;
+                  const overdue = due !== null && due <= Date.now();
+                  return (
+                    <li key={c._id} className="flex flex-col items-center gap-2">
+                      <CopyToken copyNumber={c.copyNumber} status="out" overdue={overdue} />
+                      <CopyCaption copy={c} now={Date.now()} linkHolder={false} />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {list.pageCount > 1 && (
+        <Pagination
+          page={list.page}
+          pageCount={list.pageCount}
+          onPageChange={list.setPage}
+          disabled={list.isRefreshing || busy}
+          aria-label="Copy pages"
+        />
+      )}
+    </div>
+  );
+
+  const footer = loan ? (
+    <>
+      <Button variant="secondary" onClick={close}>
+        Done
+      </Button>
+      <Button asChild leftIcon={<BookOpenTextIcon />}>
+        <Link href={`/read/${bookId}`} onClick={close}>
+          Start reading
+        </Link>
+      </Button>
+    </>
+  ) : (
+    <>
+      <Button variant="secondary" onClick={close} disabled={busy}>
+        Cancel
+      </Button>
+      <Button
+        onClick={borrow}
+        loading={busy}
+        loadingText="Borrowing…"
+        disabled={selected === null || blocked || tab !== "free"}
+      >
+        {selected !== null && !blocked ? `Borrow copy No. ${copyNo(selected)}` : "Borrow a copy"}
+      </Button>
+    </>
+  );
+
+  return (
+    <ModalShell
+      title={loan ? `It’s yours until ${formatShortDate(loan.dueAt)}` : "Borrow a copy"}
+      hideTitle
+      dismissible={!busy}
+      footer={footer}
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        {loan ? (
+          <motion.div key="done" initial={{ opacity: 1 }} animate={{ opacity: 1 }}>
+            <Stamped loan={loan} book={book} />
+          </motion.div>
+        ) : (
+          <motion.div key="choose" {...fadeRise} initial={false}>
+            {choose}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </ModalShell>
+  );
+}

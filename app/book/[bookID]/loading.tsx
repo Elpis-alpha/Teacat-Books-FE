@@ -1,86 +1,44 @@
-import { NormalPage } from "@/source/components/reusable/SimplePages";
+import { Skeleton, TextSkeleton } from "@/source/components/ui";
 
-const Bar = ({ className = "" }: { className?: string }) => (
-  <div className={"skeleton rounded-md " + className} />
-);
-
-const ReviewItemSkeleton = () => (
-  <div className="flex items-start flex-col sm:flex-row max-sm:gap-4">
-    <div className="w-full sm:w-[300px] xl:w-[500px] flex items-center gap-x-5 pr-8">
-      <div className="xl:w-[100px] h-[65px] w-[65px] xl:h-[100px] rounded-full skeleton shrink-0" />
-      <div className="flex-1 w-full">
-        <Bar className="h-5 xl:h-6 w-2/3" />
-        <Bar className="h-5 xl:h-6 w-20 mt-2 rounded-lg" />
-      </div>
-    </div>
-    <div className="flex-1 flex flex-col gap-2 xl:gap-3 w-full sm:pt-5 pb-5">
-      <Bar className="h-6 w-32" />
-      <Bar className="h-4 w-full" />
-      <Bar className="h-4 w-11/12" />
-      <Bar className="h-4 w-3/4" />
-    </div>
-  </div>
-);
-
+/**
+ * Light skeleton in the book page's exact layout (banner, cover, title lines,
+ * loan desk). Kept small so the cover morph lands on real content quickly.
+ */
 export default function Loading() {
   return (
-    <NormalPage useStart>
-      {/* Hero — mirrors BookPage's BigImage block */}
-      <div className="min-h-[100vh] w-full flex items-center justify-center flex-col py-36 bg-sub-bg">
-        <div className="px-6 md:px-10 xl:px-16 w-full">
-          <div className="max-w-[1640px] mx-auto flex items-start justify-center flex-col slg:flex-row gap-15 lg:gap-[46px]">
-            <div className="w-[250px] h-[400px] sm:w-[350px] sm:h-[560px] 2xl:w-[500px] 2xl:h-[800px] mx-auto skeleton rounded-md shrink-0" />
-            <div className="flex-1 w-full flex flex-col gap-4 2xl:gap-5 slg:py-10">
-              <Bar className="h-10 2xl:h-16 w-3/4" />
-              <Bar className="h-6 2xl:h-9 w-48" />
-              <Bar className="h-6 2xl:h-8 w-40" />
-              <Bar className="h-7 w-20" />
-              <div className="flex flex-wrap gap-2">
-                <Bar className="h-7 w-16" />
-                <Bar className="h-7 w-20" />
-                <Bar className="h-7 w-14" />
-              </div>
-              <div className="flex flex-col gap-2 pt-1">
-                <Bar className="h-4 w-full" />
-                <Bar className="h-4 w-full" />
-                <Bar className="h-4 w-5/6" />
-                <Bar className="h-4 w-2/3" />
-              </div>
-              <div className="flex gap-3 flex-wrap pt-2">
-                <Bar className="h-10 w-28 2xl:rounded-xl" />
-                <Bar className="h-10 w-28 2xl:rounded-xl" />
-                <Bar className="h-10 w-32 2xl:rounded-xl" />
-              </div>
+    <main id="main" aria-busy="true" className="flex w-full flex-1 flex-col">
+      <span className="sr-only">Loading the book</span>
+      <div className="h-[28vh] min-h-[180px] w-full bg-paper-sunk [mask-image:linear-gradient(to_bottom,black_45%,transparent)] md:h-[38vh] md:max-h-[420px] md:min-h-[240px]" />
+      <div className="container-page">
+        <div className="grid grid-cols-[9.25rem_minmax(0,1fr)] gap-x-5 md:grid-cols-[13.75rem_minmax(0,1fr)] md:gap-x-10 lg:grid-cols-12">
+          <div className="relative z-10 -mt-24 xs:-mt-28 md:row-span-2 md:-mt-36 lg:col-span-3 lg:-mt-52">
+            <Skeleton className="aspect-[2/3] w-full rounded-cover" />
+          </div>
+          <div className="col-span-2 flex flex-col gap-3 pt-5 xs:col-span-1 xs:pt-0 md:pt-2 lg:col-span-6 lg:pt-4">
+            <Skeleton shape="text" className="h-3.5 w-28" />
+            <Skeleton className="h-9 w-11/12 rounded-[8px] md:h-12" />
+            <Skeleton className="h-9 w-2/3 rounded-[8px] md:h-12" />
+            <div className="mt-1 flex items-center gap-2">
+              <Skeleton shape="circle" className="size-6" />
+              <Skeleton shape="text" className="h-4 w-36" />
+            </div>
+            <Skeleton shape="text" className="h-4 w-44" />
+          </div>
+          <div className="col-span-2 mt-6 md:col-span-1 md:col-start-2 lg:col-span-6 lg:col-start-4 lg:row-start-2">
+            <TextSkeleton lines={6} className="max-w-[72ch]" />
+          </div>
+          <div className="hidden md:col-span-2 md:mt-10 md:block lg:col-span-3 lg:col-start-10 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:pt-4">
+            <div className="flex flex-col gap-4 rounded-card border border-line bg-card p-6">
+              <Skeleton shape="text" className="h-6 w-28" />
+              <Skeleton shape="text" className="h-5 w-40" />
+              <Skeleton shape="control" className="h-12 w-full" />
+              <Skeleton shape="text" className="h-3.5 w-32" />
+              <div className="my-1 h-px bg-line" />
+              <Skeleton shape="control" className="w-full" />
             </div>
           </div>
         </div>
       </div>
-
-      {/* Reviews — mirrors ReviewsContainer */}
-      <div className="py-[120px] w-full px-6 md:px-10 xl:px-16">
-        <div className="max-w-[1640px] mx-auto">
-          <div className="flex items-start flex-col sm:flex-row max-sm:gap-10">
-            <div className="w-full sm:w-[300px] xl:w-[500px]">
-              <Bar className="h-12 w-24" />
-              <Bar className="h-6 w-36 mt-5" />
-              <Bar className="h-5 w-24 mt-3" />
-            </div>
-            <div className="flex-1 flex flex-col gap-2 xl:gap-1 w-full">
-              {[5, 4, 3, 2, 1].map((n) => (
-                <div key={n} className="flex items-center gap-5 xl:gap-8 py-1">
-                  <Bar className="h-4 w-3" />
-                  <div className="w-full bg-white/10 h-2 xl:h-3 rounded-full skeleton" />
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="w-full flex flex-col gap-4 sm:gap-6 mt-10 sm:mt-20">
-            <ReviewItemSkeleton />
-            <ReviewItemSkeleton />
-            <ReviewItemSkeleton />
-          </div>
-        </div>
-      </div>
-    </NormalPage>
+    </main>
   );
 }
