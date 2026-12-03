@@ -813,30 +813,322 @@ html.theme-switching *::after {
 /* ------------------------------------------------------------------------ */
 /* reader: owned by workstream 13                                           */
 /* ------------------------------------------------------------------------ */
-/* Carried over unchanged from the old stylesheet so the current reader keeps
-   working until workstream 13 rewrites it. */
-.epub-img-center img.epub-special-image {
-  margin-left: auto;
-  margin-right: auto;
+/* The reading room. The reader has its own reading themes (13-reader.md):
+   #reader-root carries --r-bg, --r-fg and --r-accent inline (or, with no
+   saved choice, picks Paper or Night from the app theme below), and every
+   token the UI library uses is re-derived from them, so buttons, sliders and
+   tabs inside the reader wear the reading theme. Typography comes in as
+   --r-font, --r-scale, --r-leading, --r-measure and --r-pad. */
+
+html:has(#reader-root) {
+  /* Programmatic scrolls in the reader decide their own behaviour. */
+  scroll-behavior: auto !important;
 }
-.epub-img-left img.epub-special-image {
-  margin-right: auto;
+html[data-reader-anchoring="manual"] {
+  overflow-anchor: none;
 }
-.epub-img-right img.epub-special-image {
-  margin-left: auto;
+/* A #chapter-n link: hide the text until it is positioned (set by an inline
+   script before first paint, cleared by the reader). */
+html[data-reader-positioning] #reader-root main {
+  visibility: hidden;
 }
-.epub-img-center .justify-epub {
-  justify-content: center;
+
+.reader-scope {
+  --r-bg: #fbf8ef;
+  --r-fg: #22261f;
+  --r-accent: #1e5c46;
+  --r-base: 1.0625rem;
+  --r-bar-h: 52px;
+
+  --paper: var(--r-bg);
+  --paper-sunk: color-mix(in oklab, var(--r-fg) 6%, var(--r-bg));
+  --card: color-mix(in oklab, var(--r-fg) 3%, var(--r-bg));
+  --ink: var(--r-fg);
+  --ink-2: color-mix(in oklab, var(--r-fg) 80%, var(--r-bg));
+  --ink-3: color-mix(in oklab, var(--r-fg) 64%, var(--r-bg));
+  --line: color-mix(in oklab, var(--r-fg) 14%, var(--r-bg));
+  --line-strong: color-mix(in oklab, var(--r-fg) 28%, var(--r-bg));
+  --leaf: var(--r-accent);
+  --leaf-hover: color-mix(in oklab, var(--r-accent) 84%, var(--r-fg));
+  --on-leaf: var(--r-bg);
+  --leaf-soft: color-mix(in oklab, var(--r-accent) 16%, var(--r-bg));
+  --skeleton-base: color-mix(in oklab, var(--r-fg) 7%, var(--r-bg));
+  --skeleton-shine: color-mix(in oklab, var(--r-fg) 2%, var(--r-bg));
+  --r-bar-bg: color-mix(in oklab, var(--r-bg) 92%, transparent);
+  --r-hairline: color-mix(in oklab, var(--r-fg) 12%, transparent);
+  --r-select: color-mix(in oklab, var(--r-accent) 26%, var(--r-bg));
+
+  background-color: var(--r-bg);
+  color: var(--r-fg);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
 }
-.epub-img-left .justify-epub {
-  justify-content: left;
+@media (min-width: 48rem) {
+  .reader-scope {
+    --r-base: 1.1875rem;
+    --r-bar-h: 56px;
+  }
 }
-.epub-img-right .justify-epub {
-  justify-content: right;
+html[data-theme="dark"] .reader-scope[data-reader-tone="auto"] {
+  --r-bg: #0e1512;
+  --r-fg: #c9d3ca;
+  --r-accent: #86c9a6;
 }
-@utility base-theme-transition {
-  transition: color 0.4s, background-color 0.4s, line-height 0.4s;
+
+/* Daylight-like reading themes */
+.reader-scope[data-reader-tone="light"],
+html:not([data-theme="dark"]) .reader-scope[data-reader-tone="auto"] {
+  color-scheme: light;
+  --raised: color-mix(in oklab, var(--r-bg) 45%, #ffffff);
+  --tea: #c2812a;
+  --tea-ink: #7e4b0c;
+  --on-tea: #20140a;
+  --tea-soft: color-mix(in oklab, #c2812a 20%, var(--r-bg));
+  --stamp: #a62646;
+  --on-stamp: #fff4f5;
+  --stamp-soft: color-mix(in oklab, #a62646 16%, var(--r-bg));
+  --sky: #2a5f8b;
+  --sky-soft: color-mix(in oklab, #2a5f8b 14%, var(--r-bg));
+  --scrim: rgb(12 24 18 / 0.36);
+  --sh-rest: 0 1px 0 rgb(20 35 28 / 0.04), 0 1px 3px rgb(20 35 28 / 0.06);
+  --sh-lift: 0 2px 4px rgb(20 35 28 / 0.06), 0 12px 28px -8px rgb(20 35 28 / 0.18);
+  --sh-float: 0 8px 16px -4px rgb(20 35 28 / 0.12), 0 32px 64px -16px rgb(20 35 28 / 0.28);
+  --float-border: var(--r-hairline);
 }
-@utility mid-theme-transition {
-  transition: padding 0.4s, font-size 0.4s;
+/* Lamplight-like reading themes */
+.reader-scope[data-reader-tone="dark"],
+html[data-theme="dark"] .reader-scope[data-reader-tone="auto"] {
+  color-scheme: dark;
+  --raised: color-mix(in oklab, var(--r-fg) 9%, var(--r-bg));
+  --tea: #e3a74a;
+  --tea-ink: #f0c06e;
+  --on-tea: #1b1206;
+  --tea-soft: color-mix(in oklab, #e3a74a 18%, var(--r-bg));
+  --stamp: #ee7c93;
+  --on-stamp: #2a0b13;
+  --stamp-soft: color-mix(in oklab, #ee7c93 16%, var(--r-bg));
+  --sky: #8dbee6;
+  --sky-soft: color-mix(in oklab, #8dbee6 14%, var(--r-bg));
+  --scrim: rgb(2 8 6 / 0.56);
+  --sh-rest: 0 1px 0 rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.12);
+  --sh-lift: 0 2px 4px rgb(0 0 0 / 0.12), 0 12px 28px -8px rgb(0 0 0 / 0.36);
+  --sh-float: 0 8px 16px -4px rgb(0 0 0 / 0.24), 0 32px 64px -16px rgb(0 0 0 / 0.56);
+  --float-border: var(--line);
+}
+
+.reader-scope ::selection {
+  background-color: var(--r-select);
+  color: var(--r-fg);
+}
+.reader-scope :focus-visible {
+  outline-color: var(--r-accent);
+}
+
+/* Theme change: colours cross-fade for 300 ms. */
+.reader-theme-switching,
+.reader-theme-switching *,
+.reader-theme-switching *::before,
+.reader-theme-switching *::after {
+  transition: background-color 0.3s var(--ease-in-out), color 0.3s var(--ease-in-out),
+    border-color 0.3s var(--ease-in-out), fill 0.3s var(--ease-in-out),
+    stroke 0.3s var(--ease-in-out) !important;
+}
+
+/* Bars */
+.r-bar {
+  background-color: var(--r-bar-bg);
+  -webkit-backdrop-filter: blur(12px) saturate(1.1);
+  backdrop-filter: blur(12px) saturate(1.1);
+  color: var(--r-fg);
+}
+
+/* The text column: measure from the Margins setting (desktop) and side
+   padding (phones); type from the reading settings. */
+.r-column {
+  font-family: var(--r-font);
+  font-size: calc(var(--r-base) * var(--r-scale));
+  line-height: var(--r-leading);
+  width: 100%;
+  max-width: calc(var(--r-measure) + 2 * var(--r-pad));
+  margin-inline: auto;
+  padding-inline: var(--r-pad);
+  font-optical-sizing: auto;
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  text-rendering: optimizeLegibility;
+  overflow-wrap: break-word;
+}
+@media (min-width: 48rem) {
+  .r-column {
+    --r-pad: 2rem;
+  }
+}
+
+.r-text {
+  text-align: left;
+  hyphens: manual;
+}
+.r-text[data-align="justify"] {
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  hyphenate-limit-chars: 7 3 3;
+}
+.r-text[data-align="center"] {
+  text-align: center;
+}
+.r-text[data-align="right"] {
+  text-align: right;
+}
+/* Paragraph rhythm follows the leading: about one line gap at 1.7. */
+.r-text p {
+  margin: 0 0 calc((var(--r-leading) - 1) * 1em + 0.2em);
+  text-wrap: pretty;
+}
+.r-text blockquote {
+  margin: 0 0 calc((var(--r-leading) - 1) * 1em + 0.2em);
+  padding-inline-start: 1.1em;
+  border-inline-start: 2px solid var(--line);
+  color: var(--ink-2);
+}
+.r-text[data-align="center"] blockquote,
+.r-text[data-align="right"] blockquote {
+  border: 0;
+  padding: 0;
+}
+.r-text blockquote p {
+  margin-bottom: 0.55em;
+}
+.r-text blockquote p:last-child {
+  margin-bottom: 0;
+}
+.r-text h1,
+.r-text h2,
+.r-text h3,
+.r-text h4,
+.r-text h5,
+.r-text h6 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.25;
+  margin: 1.6em 0 0.7em;
+  font-size: 1.2em;
+}
+.r-text ul,
+.r-text ol {
+  margin: 0 0 1em;
+  padding-inline-start: 1.4em;
+}
+.r-text ul {
+  list-style: disc;
+}
+.r-text ol {
+  list-style: decimal;
+}
+.r-text li + li {
+  margin-top: 0.3em;
+}
+.r-text hr {
+  border: 0;
+  height: 1px;
+  width: 4em;
+  margin: 2.2em auto;
+  background: var(--line-strong);
+}
+.r-text a {
+  color: var(--leaf);
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 0.18em;
+}
+.r-text a:not([href]) {
+  color: inherit;
+  text-decoration: none;
+}
+.r-text strong,
+.r-text b {
+  font-weight: 650;
+}
+.r-text img {
+  display: block;
+  max-width: 100%;
+  max-height: 88vh;
+  width: auto;
+  height: auto;
+  margin: 2em auto;
+  border-radius: 2px;
+  cursor: zoom-in;
+  background-color: var(--paper-sunk);
+}
+.r-text img:not([src]) {
+  display: none;
+}
+.r-text p:has(> img) {
+  text-indent: 0;
+  text-align: center;
+}
+
+/* Chapter opening */
+.r-chapter {
+  padding-block: clamp(4rem, 10vh, 7rem) 1.5rem;
+}
+.r-chapter-head {
+  margin-bottom: 2.4em;
+  text-align: left;
+}
+.r-text-head[data-align="center"] {
+  text-align: center;
+}
+.r-text-head[data-align="right"] {
+  text-align: right;
+}
+.r-chapter-label {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 0.6rem;
+}
+.r-chapter-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: calc(var(--text-h2) * min(var(--r-scale), 1.35));
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  color: var(--ink);
+}
+.r-chapter-rule {
+  display: block;
+  width: 2.75rem;
+  height: 1px;
+  margin-top: 1.4rem;
+  background: var(--line-strong);
+}
+.r-text-head[data-align="center"] .r-chapter-rule {
+  margin-inline: auto;
+}
+.r-text-head[data-align="right"] .r-chapter-rule {
+  margin-inline-start: auto;
+}
+
+/* Chapters not loaded yet reserve an estimated height. */
+.r-placeholder {
+  min-height: calc(var(--r-words, 0) * var(--r-ppw, 0.45) * 1px);
+}
+.r-placeholder-lines {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+}
+
+/* Contents list rows for long books. */
+.r-toc-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
 }

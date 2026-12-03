@@ -1,10 +1,6 @@
-import { PreReadBookPage } from "@/source/components/read/ReadBookPage";
-import { getTheme } from "@/source/helpers/read";
-import { cookies } from "next/headers";
+import { TitlePageSkeleton } from "@/source/components/read/ReaderStates";
 
-export default async function NotFound() {
-  const cookieStore = await cookies();
-  const _theme = cookieStore.get("read-theme");
-  const theme = getTheme(_theme?.value);
-  return <PreReadBookPage theme={theme} />;
+/** Opening a book: the title page as a skeleton, on the reading theme (from the layout). */
+export default function ReadLoading() {
+  return <TitlePageSkeleton />;
 }
