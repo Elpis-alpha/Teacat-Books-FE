@@ -15,6 +15,8 @@ const nextConfig: NextConfig = {
   // Next 16 dev writes an AGENTS.md into the project root; keep the repo clean.
   agentRules: false,
   experimental: {
+    // Also keeps Next from writing upgrade reminders into AGENTS.md.
+    agentUpgrade: false,
     optimizePackageImports: ["@phosphor-icons/react"],
   },
   images: {
