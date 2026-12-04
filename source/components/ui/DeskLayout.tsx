@@ -2,7 +2,7 @@
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/source/lib/cn";
 import { spring } from "@/source/lib/motion";
 
@@ -39,6 +39,49 @@ export function DeskLayout({ title, items, children }: DeskLayoutProps) {
   const pathname = usePathname() || "";
   const pillId = useId();
   const barId = useId();
+
+  // Below lg the tabs scroll sideways: keep the active one in view and fade the
+  // edge that has more tabs behind it.
+  const rowRef = useRef<HTMLUListElement>(null);
+  const [fade, setFade] = useState({ left: false, right: false });
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const sync = () => {
+      const max = row.scrollWidth - row.clientWidth;
+      setFade({ left: row.scrollLeft > 2, right: row.scrollLeft < max - 2 });
+    };
+    sync();
+    row.addEventListener("scroll", sync, { passive: true });
+    const ro = new ResizeObserver(sync);
+    ro.observe(row);
+    return () => {
+      row.removeEventListener("scroll", sync);
+      ro.disconnect();
+    };
+  }, []);
+  // Counts arrive after the first paint and widen the tabs, so re-centre then too.
+  const countsKey = items.map((it) => it.count ?? "").join(",");
+  const lastPath = useRef<string | null>(null);
+  useEffect(() => {
+    const smooth = lastPath.current !== null && lastPath.current !== pathname;
+    lastPath.current = pathname;
+    const centre = () => {
+      const row = rowRef.current;
+      const active = row?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!row || !active || row.scrollWidth <= row.clientWidth) return;
+      const target = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      row.scrollTo({ left: Math.max(0, target), behavior: smooth && !reduce ? "smooth" : "instant" });
+    };
+    // Wait for the fonts, which set the tab widths.
+    let live = true;
+    document.fonts.ready.then(() => live && centre());
+    return () => {
+      live = false;
+    };
+  }, [pathname, countsKey]);
+  const mask = `linear-gradient(to right, ${fade.left ? "transparent, #000 2.5rem" : "#000"}, ${fade.right ? "#000 calc(100% - 2.5rem), transparent" : "#000"})`;
 
   return (
     <div className="container-desk flex w-full flex-1 flex-col gap-6 pt-6 lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-12 lg:pt-10">
@@ -82,36 +125,42 @@ export function DeskLayout({ title, items, children }: DeskLayoutProps) {
             })}
           </ul>
           {/* below lg: scrolling tab row with an underline */}
-          <ul className="no-scrollbar -mx-(--gutter) flex gap-5 overflow-x-auto border-b border-line px-(--gutter) lg:hidden">
-            {items.map((it) => {
-              const active = isActive(pathname, it);
-              return (
-                <li key={it.href} className="shrink-0">
-                  <Link
-                    href={it.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "relative -mb-px flex h-11 items-center gap-2 whitespace-nowrap text-sm font-semibold [&_svg]:size-[18px]",
-                      active ? "text-ink" : "text-ink-3 hover:text-ink",
-                    )}
-                  >
-                    <span className={active ? "text-leaf" : undefined}>{active && it.activeIcon ? it.activeIcon : it.icon}</span>
-                    {it.label}
-                    {typeof it.count === "number" && it.count > 0 && (
-                      <span className="rounded-full bg-tea-soft px-1.5 text-xs tabular-nums text-tea-ink">{it.count}</span>
-                    )}
-                    {active && (
-                      <motion.span
-                        layoutId={barId}
-                        transition={spring.snappy}
-                        className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-leaf"
-                      />
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="-mx-(--gutter) border-b border-line lg:hidden">
+            <ul
+              ref={rowRef}
+              className="no-scrollbar relative flex gap-5 overflow-x-auto px-(--gutter)"
+              style={{ maskImage: mask, WebkitMaskImage: mask }}
+            >
+              {items.map((it) => {
+                const active = isActive(pathname, it);
+                return (
+                  <li key={it.href} className="shrink-0">
+                    <Link
+                      href={it.href}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "relative -mb-px flex h-11 items-center gap-2 whitespace-nowrap text-sm font-semibold [&_svg]:size-[18px]",
+                        active ? "text-ink" : "text-ink-3 hover:text-ink",
+                      )}
+                    >
+                      <span className={active ? "text-leaf" : undefined}>{active && it.activeIcon ? it.activeIcon : it.icon}</span>
+                      {it.label}
+                      {typeof it.count === "number" && it.count > 0 && (
+                        <span className="rounded-full bg-tea-soft px-1.5 text-xs tabular-nums text-tea-ink">{it.count}</span>
+                      )}
+                      {active && (
+                        <motion.span
+                          layoutId={barId}
+                          transition={spring.snappy}
+                          className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-leaf"
+                        />
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         </nav>
       </aside>
       <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-8 pb-16 focus:outline-none md:pb-24">
