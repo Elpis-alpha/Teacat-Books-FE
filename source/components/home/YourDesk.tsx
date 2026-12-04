@@ -3,6 +3,7 @@ import { CaretRightIcon } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { Book, Button, LoanMeter } from "@/source/components/ui";
+import { chapterOwnTitle } from "@/source/lib/chapterTitle";
 import { cn } from "@/source/lib/cn";
 import { dur, ease, spring } from "@/source/lib/motion";
 import { useHomeMine } from "./MineProvider";
@@ -108,9 +109,11 @@ export function YourDesk() {
                     <p className="mt-1 text-sm text-ink-2">{authorName(main.book.author)}</p>
                   )}
                   <p className="mt-4 text-sm tabular-nums text-ink-2">
-                    {started ? (
+                    {started && main.percentComplete >= 100 ? (
+                      "Finished"
+                    ) : started ? (
                       <>
-                        Chapter {main.currentChapter} of {main.totalChapters},{" "}
+                        {chapterOwnTitle(main.chapterTitle) && <>{chapterOwnTitle(main.chapterTitle)}, </>}
                         <strong className="font-semibold text-ink">{percent(main.percentComplete)}</strong> read
                       </>
                     ) : (
@@ -156,11 +159,8 @@ export function YourDesk() {
                               {s.book.title}
                             </span>
                             <span className="flex items-center gap-3">
-                              <span className="shrink-0 text-xs tabular-nums text-ink-3">
-                                Chapter {s.currentChapter} of {s.totalChapters}
-                              </span>
                               <Progress decorative value={s.percentComplete} label="" />
-                              <span className="sr-only">, {percent(s.percentComplete)} read</span>
+                              <span className="shrink-0 text-xs tabular-nums text-ink-3">{percent(s.percentComplete)} read</span>
                             </span>
                           </span>
                           <CaretRightIcon aria-hidden className="size-4 shrink-0 text-ink-3 group-hover:text-leaf" />

@@ -12,6 +12,8 @@ export type ReadingProgress = {
   totalChapters: number;
   percentComplete: number;
   lastReadAt: string;
+  /** Filled in from the table of contents on the book page. */
+  chapterTitle?: string;
 } | null;
 
 export type OwnReview = {

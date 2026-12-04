@@ -120,7 +120,12 @@ export function useLoanDesk(data: BookPageData): LoanDesk {
     timer.current = setTimeout(() => setReturned(null), RETURNED_HOLD_MS);
   }, [loan, book._id, dispatch, router]);
 
-  const progress = myData.progress ?? null;
+  const progress = useMemo(() => {
+    const p = myData.progress ?? null;
+    if (!p) return null;
+    const chapterTitle = data.toc?.chapters.find((c) => c.chapterNumber === p.currentChapter)?.title;
+    return { ...p, chapterTitle };
+  }, [myData.progress, data.toc]);
   return {
     state,
     bookId: book._id,

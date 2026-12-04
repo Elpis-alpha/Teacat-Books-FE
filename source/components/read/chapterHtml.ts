@@ -10,6 +10,7 @@
  */
 import DOMPurify from "isomorphic-dompurify";
 import { cloudinaryUrl, isCloudinary } from "@/source/lib/image";
+import { CHAPTER_PREFIX } from "@/source/lib/chapterTitle";
 
 const ALLOWED_TAGS = [
   "p", "br", "em", "i", "strong", "b", "u", "s", "sup", "sub", "blockquote",
@@ -137,7 +138,7 @@ export function countWords(text: string) {
 
 export type ChapterHeading = { label: string | null; title: string };
 
-const PREFIX = /^\s*((?:chapter|ch\.|part|volume|vol\.|book|episode|act)\s*[0-9ivxlcdm]+)\s*[:.\-–—]\s*(.+)$/i;
+const PREFIX = CHAPTER_PREFIX;
 const PREFIX_ONLY = /^\s*((?:chapter|ch\.|part|episode)\s*[0-9ivxlcdm]+)\s*$/i;
 
 /**
@@ -153,8 +154,12 @@ export function chapterHeading(title: string, n: number, bookNumbersItself: bool
   const m = t.match(PREFIX);
   if (m) return { label: capitalise(m[1]), title: m[2].trim() };
   if (PREFIX_ONLY.test(t)) return { label: null, title: capitalise(t) };
-  return { label: bookNumbersItself ? null : `Chapter ${n}`, title: t };
+  // A title that names itself ("Prologue", "Extra: …", "1. Arrival") gets no
+  // spine-index label: the two numbers would disagree.
+  return { label: bookNumbersItself || NAMES_ITSELF.test(t) ? null : `Chapter ${n}`, title: t };
 }
+
+const NAMES_ITSELF = /^\s*(?:chapter|prologue|epilogue|extra|\d)/i;
 
 function capitalise(s: string) {
   const lower = s.trim();

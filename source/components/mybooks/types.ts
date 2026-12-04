@@ -5,6 +5,8 @@ export type ReadingProgress = {
   totalChapters: number;
   percentComplete: number;
   lastReadAt: string;
+  /** The current chapter's title, when known (from the table of contents). */
+  chapterTitle?: string;
 } | null;
 
 export type MineBook = BookInterface & { withdrawn?: boolean };

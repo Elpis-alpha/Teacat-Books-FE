@@ -2,7 +2,7 @@
 import { ArrowUUpLeftIcon, BookOpenIcon, ShoppingBagIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { postApiJson } from "@/source/api";
+import { getApiJson, postApiJson } from "@/source/api";
 import routes from "@/source/api/routes";
 import {
   Badge,
@@ -35,7 +35,22 @@ type Props = {
  */
 const BorrowedBook = ({ loan, onReturned }: Props) => {
   const dispatch = useAppDispatch();
-  const { book, copy, progress } = loan;
+  const { book, copy } = loan;
+  // The progress from /book/mine has no chapter title; the table of contents does.
+  const [chapterTitle, setChapterTitle] = useState<string | undefined>(undefined);
+  const current = loan.progress?.currentChapter;
+  useEffect(() => {
+    if (!current) return;
+    let live = true;
+    getApiJson<{ chapters?: { chapterNumber: number; title: string }[] }>(routes.book.toc(book._id)).then((res) => {
+      if (!live || res.error) return;
+      setChapterTitle(res.chapters?.find((c) => c.chapterNumber === current)?.title);
+    });
+    return () => {
+      live = false;
+    };
+  }, [book._id, current]);
+  const progress = loan.progress ? { ...loan.progress, chapterTitle } : null;
   const author = authorOf(book);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [returnedAt, setReturnedAt] = useState<string | null>(null);

@@ -16,6 +16,7 @@ import {
   LoanMeter,
   LoanSlip,
 } from "@/source/components/ui";
+import { chapterProgress } from "@/source/lib/chapterTitle";
 import { cn } from "@/source/lib/cn";
 import { copyNo, formatDate, formatDueDate, formatPrice, loanState } from "@/source/lib/format";
 import { fade } from "@/source/lib/motion";
@@ -34,8 +35,8 @@ function Helper({ children, tone = "muted", className }: { children: React.React
 function progressLine(desk: Desk) {
   const p = desk.progress;
   if (!p || !p.currentChapter) return null;
-  const pct = Math.round(p.percentComplete);
-  return `Chapter ${p.currentChapter} of ${p.totalChapters}${pct > 0 ? `, ${pct}% read` : ""}`;
+  if (p.percentComplete >= 100) return "Finished";
+  return chapterProgress(p.chapterTitle, p.percentComplete);
 }
 
 function ReadButton({ desk }: { desk: Desk }) {

@@ -1,10 +1,11 @@
 "use client";
 import { motion } from "motion/react";
+import { chapterProgress } from "@/source/lib/chapterTitle";
 import { cn } from "@/source/lib/cn";
 import { dur, ease } from "@/source/lib/motion";
 import type { ReadingProgress } from "./types";
 
-/** "Chapter 8 of 16, 42% read", or "Not started". */
+/** "The Bandits’ Boss, 42% read" (the chapter's own title, never the spine index), or "Not started". */
 export function progressSentence(progress: ReadingProgress) {
   if (!progress || (progress.percentComplete <= 0 && progress.currentChapter <= 1 && !progress.lastReadAt)) {
     return "Not started";
@@ -12,7 +13,7 @@ export function progressSentence(progress: ReadingProgress) {
   const pct = Math.round(progress.percentComplete);
   if (progress.percentComplete <= 0) return "Not started";
   if (pct >= 100) return "Finished";
-  return `Chapter ${progress.currentChapter} of ${progress.totalChapters}, ${Math.max(1, pct)}% read`;
+  return chapterProgress(progress.chapterTitle, progress.percentComplete);
 }
 
 export function hasStarted(progress: ReadingProgress) {
