@@ -52,7 +52,7 @@ export function MobileTabBar() {
       {/* Reserve space so content is never hidden behind the bar. */}
       <div aria-hidden className="h-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] md:hidden" />
       <nav
-        aria-label="Main"
+        aria-label="Main, tabs"
         className={cn(
           "surface-float fixed inset-x-0 bottom-0 z-40 rounded-t-sheet pb-[env(safe-area-inset-bottom)] md:hidden",
           "transition-transform duration-(--dur-2) ease-out",

@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/source/lib/cn";
 import Link from "next/link";
 import { Button, Skeleton } from "@/source/components/ui";
 import { signInHref, useUser } from "@/source/lib/auth";
@@ -33,7 +34,16 @@ export function ForAuthors() {
           height={1333}
           loading="lazy"
           decoding="async"
-          className="size-full object-cover [mask-image:linear-gradient(to_bottom,black_55%,transparent)] lg:[mask-composite:intersect] lg:[mask-image:linear-gradient(to_right,transparent,black_42%),linear-gradient(to_bottom,transparent,black_22%,black_78%,transparent)]"
+          className={cn(
+            "size-full object-cover object-[center_75%] lg:object-center lg:[mask-composite:intersect]",
+            // Daylight: longer fades from the top and the left, so the photo's
+            // dark top-left corner does not smudge the pale paper.
+            "[mask-image:linear-gradient(to_bottom,transparent,black_40%,black_60%,transparent)]",
+            "lg:[mask-image:linear-gradient(to_right,transparent,transparent_6%,black_60%),linear-gradient(to_bottom,transparent,transparent_4%,black_42%,black_78%,transparent)]",
+            // Lamplight: the dark corner sits on dark paper, the original fades are enough.
+            "dark:[mask-image:linear-gradient(to_bottom,black_55%,transparent)]",
+            "dark:lg:[mask-image:linear-gradient(to_right,transparent,black_42%),linear-gradient(to_bottom,transparent,black_22%,black_78%,transparent)]",
+          )}
         />
       </div>
       <div className="container-page relative pb-16 pt-6 md:pb-24 lg:py-28">

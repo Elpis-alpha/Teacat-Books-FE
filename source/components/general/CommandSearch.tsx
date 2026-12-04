@@ -229,12 +229,22 @@ export function CommandSearch() {
                               <Book src={r.book.mainImage} title={r.book.title} author={a?.name} alt="" size="xs" className="!w-9" />
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-body font-semibold text-ink">{r.book.title}</span>
-                                <span className="block truncate text-sm text-ink-2">
-                                  {a?.name ? `${a.name}. ` : ""}
-                                  <span className={cn(s.tone === "stamp" && "text-stamp", s.tone === "tea" && "text-tea-ink")}>
-                                    {s.strong}
-                                    {s.rest}
+                                {a?.name && (
+                                  <span className="block truncate text-sm text-ink-2">
+                                    <span className="sr-only">, by </span>
+                                    {a.name}
                                   </span>
+                                )}
+                                <span
+                                  className={cn(
+                                    "block truncate text-xs text-ink-3",
+                                    s.tone === "stamp" && "text-stamp",
+                                    s.tone === "tea" && "text-tea-ink",
+                                  )}
+                                >
+                                  <span className="sr-only">, </span>
+                                  {s.strong}
+                                  {s.rest}
                                 </span>
                               </span>
                               {selected && <ArrowElbowDownLeftIcon aria-hidden className="size-4 shrink-0 text-ink-3" />}

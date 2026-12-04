@@ -10,7 +10,11 @@ const SRC = "/images/signin.jpg";
 export function AuthLayout({ children }: { children: React.ReactNode }) {
   const credit = creditFor(SRC);
   return (
-    <div className="grid min-h-[calc(100dvh-var(--topbar-h))] flex-1 grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-1">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="grid min-h-[calc(100dvh-var(--topbar-h))] flex-1 grid-rows-[auto_1fr] focus:outline-none lg:grid-cols-2 lg:grid-rows-1"
+    >
       <div className="relative h-40 overflow-hidden bg-paper-sunk lg:order-2 lg:h-auto">
         <img
           src={SRC}
@@ -37,10 +41,10 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
           )}
         </div>
       </div>
-      <main id="main" tabIndex={-1} className="flex items-start justify-center px-5 py-10 focus:outline-none md:px-10 lg:items-center lg:order-1 lg:py-16">
+      <div className="flex items-start justify-center px-5 py-10 md:px-10 lg:items-center lg:order-1 lg:py-16">
         <div className="w-full max-w-[400px]">{children}</div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }
 
