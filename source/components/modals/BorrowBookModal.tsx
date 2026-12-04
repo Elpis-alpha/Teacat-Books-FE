@@ -188,6 +188,20 @@ export default function BorrowBookModal() {
     setSelected(choosable[0]?.copyNumber ?? null);
   }, [choosable, selected, blocked, tab]);
 
+  // The dialog opens before the copies load, so its primary action is still
+  // disabled then. Once a copy is preselected, move focus to it, unless the
+  // reader has already moved focus themselves.
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  const focusedPrimary = useRef(false);
+  useEffect(() => {
+    if (focusedPrimary.current || selected === null || blocked) return;
+    focusedPrimary.current = true;
+    const active = document.activeElement as HTMLElement | null;
+    const dialog = primaryRef.current?.closest('[role="dialog"]');
+    if (!dialog || (active && dialog.contains(active) && active !== dialog && !active.matches('[role="radio"]'))) return;
+    requestAnimationFrame(() => primaryRef.current?.focus({ preventScroll: true }));
+  }, [selected, blocked]);
+
   const outCount = book ? Math.max(0, book.totalCopies - book.availableCopies) : null;
   const freeCount = book ? book.availableCopies : null;
 
@@ -381,6 +395,8 @@ export default function BorrowBookModal() {
         Cancel
       </Button>
       <Button
+        ref={primaryRef}
+        data-autofocus
         onClick={borrow}
         loading={busy}
         loadingText="Borrowing…"

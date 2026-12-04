@@ -82,7 +82,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
   if (asChild) {
     return (
-      <Slot ref={ref} className={classes} {...props}>
+      <Slot ref={ref} className={classes} data-variant={variant ?? "primary"} {...props}>
         {leftIcon}
         <Slottable>{children}</Slottable>
         {rightIcon}
@@ -106,6 +106,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       data-loading={loading || undefined}
+      data-variant={variant ?? "primary"}
       {...props}
     >
       {/* Layers share one grid cell. */}

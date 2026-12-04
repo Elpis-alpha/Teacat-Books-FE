@@ -39,6 +39,31 @@ export type DialogProps = {
   centered?: boolean;
 };
 
+const FIELD =
+  'input:not([type="hidden"]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [role="radio"][tabindex="0"], [role="slider"]';
+const ENABLED_BUTTON = 'button:not(:disabled), a[href]';
+
+/**
+ * Where focus lands when a dialog opens, never the Close button: an element
+ * marked `data-autofocus`, else the first field in the body, else the primary
+ * (last) footer action, or the safe one (first) when the primary destroys
+ * something. Null: Radix's default (the content itself when nothing else fits).
+ */
+function initialFocus(root: HTMLElement): HTMLElement | null {
+  const visible = (el: HTMLElement) => el.getClientRects().length > 0;
+  const first = (sel: string) => [...root.querySelectorAll<HTMLElement>(sel)].find(visible) ?? null;
+  const marked = first("[data-autofocus]:not(:disabled)");
+  if (marked) return marked;
+  const field = first(`[data-dialog-body] :is(${FIELD})`);
+  if (field) return field;
+  const actions = [...root.querySelectorAll<HTMLElement>(`[data-dialog-footer] :is(${ENABLED_BUTTON})`)].filter(visible);
+  if (actions.length > 0) {
+    const primary = actions[actions.length - 1];
+    return primary.dataset.variant === "danger" ? actions[0] : primary;
+  }
+  return root;
+}
+
 const widths: Record<DialogSize, string> = {
   sm: "md:max-w-[480px]",
   md: "md:max-w-[640px]",
@@ -105,6 +130,12 @@ export function Dialog({
               <RD.Content
                 forceMount
                 asChild
+                onOpenAutoFocus={(e) => {
+                  const target = initialFocus(e.currentTarget as HTMLElement);
+                  if (!target) return;
+                  e.preventDefault();
+                  target.focus({ preventScroll: true });
+                }}
                 onCloseAutoFocus={trigger ? undefined : returnFocus}
                 onEscapeKeyDown={(e) => !dismissible && e.preventDefault()}
                 onPointerDownOutside={(e) => !dismissible && e.preventDefault()}
@@ -171,6 +202,7 @@ export function Dialog({
                     </RD.Close>
                   )}
                   <div
+                    data-dialog-body
                     className={cn(
                       "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 md:px-7 md:py-5",
                       !children && "hidden",
@@ -181,6 +213,7 @@ export function Dialog({
                   </div>
                   {footer && (
                     <footer
+                      data-dialog-footer
                       className={cn(
                         "flex shrink-0 flex-col-reverse gap-2 border-t border-line px-5 pt-4 md:flex-row md:items-center md:justify-end md:px-7 md:pb-6",
                         "pb-[max(1rem,env(safe-area-inset-bottom))]",
