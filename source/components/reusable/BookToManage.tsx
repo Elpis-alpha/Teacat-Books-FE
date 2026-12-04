@@ -83,7 +83,9 @@ export default function BookToManage({ book, viewer, open, onToggle, pending, fl
               )}
             </span>
             <span className="truncate text-xs text-ink-3">
-              {viewer === "admin" && author ? `by ${author.name} · ` : ""}Updated {formatDate(book.updatedAt)}
+              {viewer === "admin" && author
+                ? `by ${author.name}, updated ${formatDate(book.updatedAt)}`
+                : `Updated ${formatDate(book.updatedAt)}`}
             </span>
             <span className="flex items-center gap-3 text-sm text-ink-2 lg:hidden">
               <Price amount={book.price} />

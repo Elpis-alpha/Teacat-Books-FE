@@ -715,6 +715,7 @@ export default function ReaderPage({ data }: { data: ReaderInitialData }) {
         mainImage={book.mainImage}
         loanEnded={loanEnded}
         canBuy={!book.withdrawn && typeof book.price === "number"}
+        price={book.price}
         helioPayLinkID={book.helioPayLinkID}
       />
     );

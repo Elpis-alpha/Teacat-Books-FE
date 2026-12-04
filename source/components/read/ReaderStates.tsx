@@ -6,6 +6,7 @@ import { useTransition } from "react";
 import { Book, Button, EmptyState, IconButton, Skeleton } from "@/source/components/ui";
 import { BlankSlip, ClosedBook, NoResults } from "@/source/components/ui/illustrations";
 import { signInHref } from "@/source/lib/auth";
+import { formatPrice } from "@/source/lib/format";
 import { useAppDispatch } from "@/source/store/hooks";
 import { setModal } from "@/source/store/slice/UIslice";
 
@@ -58,6 +59,7 @@ export function NoAccessState({
   mainImage,
   loanEnded = false,
   canBuy = false,
+  price,
   helioPayLinkID,
 }: {
   bookID: string;
@@ -65,6 +67,7 @@ export function NoAccessState({
   mainImage?: string;
   loanEnded?: boolean;
   canBuy?: boolean;
+  price?: number | null;
   helioPayLinkID?: string;
 }) {
   const dispatch = useAppDispatch();
@@ -85,18 +88,18 @@ export function NoAccessState({
           }
           action={
             <Button asChild size="lg">
-              <Link href={`/book/${bookID}`}>{loanEnded ? "Borrow it again" : "See the book"}</Link>
+              <Link href={`/book/${bookID}`}>{loanEnded ? "Borrow it again" : "View book"}</Link>
             </Button>
           }
           secondaryAction={
-            canBuy ? (
+            canBuy && typeof price === "number" ? (
               <Button
                 size="lg"
                 variant="buy"
                 leftIcon={<ShoppingBagIcon />}
                 onClick={() => dispatch(setModal({ active: true, type: "buy-book", data: `${bookID}:${helioPayLinkID ?? ""}` }))}
               >
-                Buy the book
+                Buy for {formatPrice(price)}
               </Button>
             ) : undefined
           }
@@ -117,7 +120,7 @@ export function NotFoundState() {
         description="The link may be wrong, or the book is no longer in the library."
         action={
           <Button asChild size="lg">
-            <Link href="/my-books">Go to my books</Link>
+            <Link href="/my-books">Go to My books</Link>
           </Button>
         }
         secondaryAction={
@@ -154,7 +157,7 @@ export function LoadErrorState({ message }: { message?: string }) {
         }
         secondaryAction={
           <Button asChild size="lg" variant="secondary">
-            <Link href="/my-books">Go to my books</Link>
+            <Link href="/my-books">Go to My books</Link>
           </Button>
         }
       />

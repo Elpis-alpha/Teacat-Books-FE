@@ -108,6 +108,7 @@ export default async function ReadPage({ params }: Params) {
           title={b?.title}
           mainImage={b?.mainImage}
           canBuy={!!b && !b.withdrawn && typeof b.price === "number"}
+          price={b?.price}
           helioPayLinkID={b?.helioPayLinkID}
         />
       );

@@ -91,7 +91,7 @@ function EndPageImpl({ book, author, access, loan, canReview, near, onReturned }
           )}
           {showBuy && (
             <Button size="lg" variant="buy" leftIcon={<ShoppingBagIcon />} onClick={buy}>
-              Buy to keep it, {formatPrice(book.price as number)}
+              Buy for {formatPrice(book.price as number)}
             </Button>
           )}
           {canReview && !hasReviewed && (
@@ -137,7 +137,7 @@ function EndPageImpl({ book, author, access, loan, canReview, near, onReturned }
         </div>
 
         <Button asChild variant="link" className="mt-16">
-          <Link href="/my-books">Back to my books</Link>
+          <Link href="/my-books">Go to My books</Link>
         </Button>
       </div>
     </section>

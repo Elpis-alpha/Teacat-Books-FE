@@ -130,7 +130,7 @@ export function YourDesk() {
                     </Button>
                     {isLoan && (
                       <Button asChild variant="ghost">
-                        <Link href="/my-books">My books</Link>
+                        <Link href="/my-books">Go to My books</Link>
                       </Button>
                     )}
                   </div>
@@ -172,7 +172,7 @@ export function YourDesk() {
                     href="/my-books"
                     className="mt-auto self-start rounded-sm pt-5 text-sm font-semibold text-leaf underline decoration-leaf/35 underline-offset-[5px] transition-colors duration-(--dur-1) hover:decoration-leaf"
                   >
-                    Go to my books
+                    Go to My books
                   </Link>
                 </div>
               )}

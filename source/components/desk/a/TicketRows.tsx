@@ -46,7 +46,7 @@ export function TicketRows({ rows, label, showAge }: { rows: TicketRow[]; label:
               </span>
               {(r.by || r.detail) && (
                 <span className="truncate text-xs text-ink-3">
-                  {[r.by, r.detail].filter(Boolean).join(" · ")}
+                  {[r.by && `by ${r.by}`, r.detail].filter(Boolean).join(", ")}
                 </span>
               )}
             </span>
