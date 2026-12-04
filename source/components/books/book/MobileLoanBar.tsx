@@ -23,7 +23,12 @@ export function MobileLoanBar({ desk }: { desk: Desk }) {
   useEffect(() => {
     const el = document.getElementById("loan-desk");
     if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([e]) => setDeskInView(e.isIntersecting), { threshold: 0.25 });
+    // Hide as soon as the desk's top edge rises above the bar (about 104 px from
+    // the bottom, tab bar included), so the bar never covers the desk itself.
+    const io = new IntersectionObserver(([e]) => setDeskInView(e.isIntersecting), {
+      threshold: 0,
+      rootMargin: "0px 0px -104px 0px",
+    });
     io.observe(el);
     return () => io.disconnect();
   }, []);
