@@ -118,12 +118,21 @@ export function Shelf({
   const ctl = controller ?? own;
   const { update } = ctl;
 
+  // Where the books' ledge sits, so the shelf edge can run on past the last book
+  // when the row does not fill the width.
+  const [ledgeTop, setLedgeTop] = useState<number | null>(null);
   useEffect(() => {
     if (mode !== "scroll") return;
     const el = ctl.ref.current;
     if (!el) return;
-    update();
-    const ro = new ResizeObserver(update);
+    const measure = () => {
+      update();
+      const ledge = el.querySelector<HTMLElement>("[data-shelf-item] [data-shelf-ledge]");
+      const item = ledge?.closest<HTMLElement>("[data-shelf-item]");
+      setLedgeTop(ledge && item ? ledge.getBoundingClientRect().top - item.getBoundingClientRect().top : null);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     el.addEventListener("scroll", update, { passive: true });
     return () => {
@@ -186,6 +195,11 @@ export function Shelf({
           style={style}
         >
           {children}
+          {/* Takes the free space at the end of a short row and carries the
+              shelf edge to the right side (zero width when the row overflows). */}
+          <div aria-hidden className="-ml-(--shelf-gap) min-w-0 flex-1" style={{ paddingTop: ledgeTop ?? 0 }}>
+            {ledgeTop !== null && <ShelfLedge className="ml-0" />}
+          </div>
         </div>
       </div>
     </ShelfCtx.Provider>
@@ -199,7 +213,7 @@ export function Shelf({
  */
 export function ShelfLedge({ className }: { className?: string }) {
   return (
-    <div aria-hidden className={cn("-mx-(--shelf-half)", className)}>
+    <div aria-hidden data-shelf-ledge className={cn("-mx-(--shelf-half)", className)}>
       <div className="h-0.5 bg-line-strong" />
       <div className="shelf__ledge" />
     </div>
