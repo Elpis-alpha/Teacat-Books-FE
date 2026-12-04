@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
   output: "standalone",
+  // Next 16 dev writes an AGENTS.md into the project root; keep the repo clean.
+  agentRules: false,
   experimental: {
     optimizePackageImports: ["@phosphor-icons/react"],
   },
