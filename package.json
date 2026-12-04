@@ -35,7 +35,6 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
-    "isomorphic-dompurify": "^3.19.0",
     "motion": "^14.14.0",
     "next": "16.5.0",
     "nextjs-toploader": "^3.7.15",
@@ -44,7 +43,8 @@
     "react-hot-toast": "^2.5.2",
     "react-redux": "^9.2.0",
     "tailwind-merge": "^3.7.3",
-    "universal-cookie": "^7.2.2"
+    "universal-cookie": "^7.2.2",
+    "xss": "1.0.17"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

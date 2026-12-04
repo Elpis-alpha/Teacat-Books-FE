@@ -8,69 +8,89 @@
  * text formatting, headings, lists, `img[src|alt|width|height]` (Cloudinary
  * https only) and `a[href]` (http/https only, opened in a new tab).
  */
-import DOMPurify from "isomorphic-dompurify";
+import { FilterXSS, escapeAttrValue, friendlyAttrValue, parseAttr } from "xss";
 import { cloudinaryUrl, isCloudinary } from "@/source/lib/image";
 import { CHAPTER_PREFIX } from "@/source/lib/chapterTitle";
 
+/*
+ * js-xss is a pure-JavaScript allow-list sanitiser: no DOM, so the same code
+ * runs during server rendering, in the browser and on Cloudflare Workers
+ * (isomorphic-dompurify pulled jsdom, about 7 MB, into the Worker).
+ */
 const ALLOWED_TAGS = [
   "p", "br", "em", "i", "strong", "b", "u", "s", "sup", "sub", "blockquote",
   "h1", "h2", "h3", "h4", "h5", "h6", "hr", "ul", "ol", "li", "img", "a",
 ];
-const ALLOWED_ATTR = ["src", "alt", "width", "height", "href"];
+const whiteList: Record<string, string[]> = Object.fromEntries(ALLOWED_TAGS.map((t) => [t, []]));
+whiteList.img = ["src", "alt", "width", "height"];
+whiteList.a = ["href"];
+
+/** Tags removed together with everything inside them. */
+const STRIP_BODY = [
+  "script", "style", "iframe", "object", "embed", "svg", "math", "noscript", "template",
+  "textarea", "select", "option", "title", "xmp", "noembed", "noframes", "head", "frameset",
+];
 
 const CLOUDINARY_SRC = /^https:\/\/res\.cloudinary\.com\//i;
 const HTTP_HREF = /^https?:\/\//i;
+const DIMENSION = /^\d{1,5}$/;
 /** Ingestion writes alt text such as "Image 1b231b16889fe793". */
 const MACHINE_ALT = /^image\s+[0-9a-f]{6,}$/i;
 
-/** Our hook only acts while one of our calls is running. */
-let active = false;
-let hooked = false;
+const attr = (name: string, value: string) => ` ${name}="${escapeAttrValue(value)}"`;
 
-function ensureHook() {
-  if (hooked) return;
-  hooked = true;
-  DOMPurify.addHook("afterSanitizeAttributes", (node) => {
-    if (!active) return;
-    const el = node as Element;
-    const tag = el.tagName?.toLowerCase();
-    if (tag === "img") {
-      const src = el.getAttribute("src") ?? "";
-      if (!CLOUDINARY_SRC.test(src) || !isCloudinary(src)) {
-        el.removeAttribute("src");
-      } else {
-        el.setAttribute("src", cloudinaryUrl(src, { w: 1400, ar: null, crop: "limit" }));
-        el.setAttribute("data-full", cloudinaryUrl(src, { w: 2400, ar: null, crop: "limit" }));
+/** The attributes of one opening tag, entity-decoded. */
+function readAttrs(tag: string, html: string) {
+  const out: Record<string, string> = {};
+  const inner = html.slice(1 + tag.length, html.endsWith("/>") ? -2 : -1);
+  parseAttr(inner, (name, value) => {
+    out[name] = friendlyAttrValue(value);
+    return "";
+  });
+  return out;
+}
+
+function makeFilter(rewrite: boolean) {
+  return new FilterXSS({
+    whiteList,
+    stripIgnoreTag: true,
+    stripIgnoreTagBody: STRIP_BODY,
+    allowCommentTag: false,
+    css: false,
+    onTag(tag, html, options) {
+      if (!rewrite || options.isClosing || !options.isWhite) return;
+      if (tag === "img") {
+        const a = readAttrs(tag, html);
+        const src = (a.src ?? "").trim();
+        let out = "<img";
+        if (CLOUDINARY_SRC.test(src) && isCloudinary(src)) {
+          out += attr("src", cloudinaryUrl(src, { w: 1400, ar: null, crop: "limit" }));
+          out += attr("data-full", cloudinaryUrl(src, { w: 2400, ar: null, crop: "limit" }));
+        }
+        const alt = (a.alt ?? "").trim();
+        out += attr("alt", !alt || MACHINE_ALT.test(alt) ? "Illustration" : alt);
+        if (DIMENSION.test(a.width ?? "")) out += attr("width", a.width);
+        if (DIMENSION.test(a.height ?? "")) out += attr("height", a.height);
+        return out + attr("loading", "lazy") + attr("decoding", "async") + ">";
       }
-      const alt = (el.getAttribute("alt") ?? "").trim();
-      el.setAttribute("alt", !alt || MACHINE_ALT.test(alt) ? "Illustration" : alt);
-      el.setAttribute("loading", "lazy");
-      el.setAttribute("decoding", "async");
-    } else if (tag === "a") {
-      const href = el.getAttribute("href") ?? "";
-      if (!HTTP_HREF.test(href)) el.removeAttribute("href");
-      else {
-        el.setAttribute("rel", "noopener noreferrer nofollow");
-        el.setAttribute("target", "_blank");
+      if (tag === "a") {
+        const href = (readAttrs(tag, html).href ?? "").trim();
+        if (!HTTP_HREF.test(href)) return "<a>";
+        return `<a${attr("href", href)}${attr("rel", "noopener noreferrer nofollow")}${attr("target", "_blank")}>`;
       }
-    }
+    },
   });
 }
 
-function purify(html: string, rewrite: boolean) {
-  ensureHook();
-  active = rewrite;
-  try {
-    return DOMPurify.sanitize(html, {
-      ALLOWED_TAGS,
-      ALLOWED_ATTR,
-      ALLOW_DATA_ATTR: false,
-      ALLOW_ARIA_ATTR: false,
-      KEEP_CONTENT: true,
-    }) as unknown as string;
-  } finally {
-    active = false;
-  }
+const stripOnly = makeFilter(false);
+const stripAndRewrite = makeFilter(true);
+
+function purify(html: string, rewrite: boolean): string {
+  // A "<" not followed by a letter, "/" or "!" is text in HTML; js-xss would read it as a tag.
+  const src = html.replace(/<(?![a-zA-Z/!])/g, "&lt;");
+  const out = (rewrite ? stripAndRewrite : stripOnly).process(src);
+  // js-xss marks an unterminated stripped body with "[removed]"; drop the marker.
+  return src.includes("[removed]") ? out : out.replaceAll("[removed]", "");
 }
 
 function escapeRegExp(s: string) {
