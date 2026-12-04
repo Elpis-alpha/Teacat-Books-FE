@@ -103,7 +103,7 @@ export function ContentsDrawer({
       shouldRestoreFocus={shouldRestoreFocus}
       header={
         <div className="flex items-center gap-4">
-          <Book src={book.mainImage} title={book.title} author={author} size="xs" />
+          <Book src={book.mainImage} title={book.title} author={author} size="xs" priority />
           <div className="min-w-0">
             <p className="line-clamp-2 font-display text-[1.25rem] leading-tight text-ink">{book.title}</p>
             <p className="mt-1 text-xs text-ink-3 tabular-nums">
