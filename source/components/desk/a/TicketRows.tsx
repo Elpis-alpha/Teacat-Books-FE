@@ -1,8 +1,10 @@
+"use client";
 import { formatDistanceToNowStrict } from "date-fns";
 import Link from "next/link";
 import { StatusBadge } from "@/source/components/ui";
 import { cn } from "@/source/lib/cn";
 import { toDate } from "@/source/lib/format";
+import { useMounted } from "@/source/lib/hooks/useMounted";
 
 export type TicketRow = {
   key: string;
@@ -24,6 +26,14 @@ export const ageOf = (d?: string | Date | null) => {
   const date = toDate(d);
   return date ? formatDistanceToNowStrict(date) : "";
 };
+
+/** "3 days", filled in after mount: the server clock and time zone differ from the reader's. */
+function Age({ at }: { at: string }) {
+  const mounted = useMounted();
+  const date = toDate(at);
+  if (!date) return null;
+  return <time dateTime={date.toISOString()}>{mounted ? ageOf(date) : null}</time>;
+}
 
 /** Hairline list: `#1042  Cover image update  "Title"  status  3 days`. */
 export function TicketRows({ rows, label, showAge }: { rows: TicketRow[]; label: string; showAge?: boolean }) {
@@ -52,7 +62,7 @@ export function TicketRows({ rows, label, showAge }: { rows: TicketRow[]; label:
             </span>
             {r.status && <StatusBadge status={r.status} size="sm" className="shrink-0" />}
             {showAge && r.at && (
-              <span className="hidden w-20 shrink-0 text-right tabular-nums text-ink-3 sm:block">{ageOf(r.at)}</span>
+              <span className="hidden w-20 shrink-0 text-right tabular-nums text-ink-3 sm:block"><Age at={r.at} /></span>
             )}
           </Link>
         </li>
