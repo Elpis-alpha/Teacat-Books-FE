@@ -123,7 +123,10 @@ function InkFilter() {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={fonts} suppressHydrationWarning>
+    // data-scroll-behavior: globals.css sets smooth scrolling for in-page anchors;
+    // this keeps Next resetting it to instant for route changes (Next 16 only does
+    // so when asked; Next 15 always did).
+    <html lang="en" className={fonts} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
