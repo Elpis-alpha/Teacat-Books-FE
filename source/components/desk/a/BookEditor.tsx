@@ -285,11 +285,11 @@ function ManuscriptPanel({ book, viewer, onApplied }: PanelProps) {
         <FileDrop
           preview="file"
           accept=".epub,application/epub+zip"
-          maxSize={50 * MB}
+          maxSize={10 * MB}
           value={file}
           onChange={setFile}
           title="Drop the new .epub here"
-          description="EPUB file, up to 50 MB"
+          description="EPUB file, up to 10 MB"
           className="max-w-xl"
         />
       </Field>

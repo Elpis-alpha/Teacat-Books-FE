@@ -345,7 +345,7 @@ export default function UploadHome() {
                 <FileDrop
                   preview="file"
                   accept=".epub,application/epub+zip"
-                  maxSize={50 * MB}
+                  maxSize={10 * MB}
                   value={epub}
                   onChange={(f) => {
                     setEpub(f);
@@ -354,7 +354,7 @@ export default function UploadHome() {
                   onReject={(r) => setErrors((x) => ({ ...x, epub: r }))}
                   error={errors.epub}
                   title="Drop your .epub here"
-                  description="EPUB file, up to 50 MB"
+                  description="EPUB file, up to 10 MB"
                 />
               </Field>
               <Field id={fieldId("cover")} label="Cover" error={errors.cover} hint="The book as readers see it in the library.">
