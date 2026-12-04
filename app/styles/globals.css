@@ -457,6 +457,17 @@
   main#main {
     scroll-margin-top: calc(var(--topbar-h) + 2rem);
   }
+
+  /* The book page's floating loan bar (below lg): the page keeps room for it at
+     the very end, and toasts and the cookie notice sit above it. */
+  @media (max-width: 63.99rem) {
+    html:has([data-loan-bar]) {
+      --loanbar-h: 5.5rem;
+    }
+  }
+  body {
+    padding-bottom: var(--loanbar-h, 0px);
+  }
 }
 
 /* Theme switch fallback, for browsers without view transitions

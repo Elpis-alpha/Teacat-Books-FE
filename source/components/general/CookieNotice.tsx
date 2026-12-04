@@ -6,9 +6,16 @@ import { useEffect, useState } from "react";
 import Cookies from "universal-cookie";
 import { Button } from "@/source/components/ui/Button";
 import { cookieConsentCookieName } from "@/source/config";
+import { cn } from "@/source/lib/cn";
 import { fadeRise } from "@/source/lib/motion";
 
-/** Small card bottom-left (above the tab bar on mobile). Same cookie and lifetime as before. */
+/**
+ * Small card bottom-left (above the tab bar on mobile). Same cookie and lifetime as before.
+ *
+ * On the footer-less sign-in pages the card is compact and sits at the top, over
+ * the photograph (the strip above the form on small screens, the right half on
+ * large ones), so it never covers the form or the sign-in buttons.
+ */
 export function CookieNotice() {
   const path = usePathname() || "/";
   const [visible, setVisible] = useState(false);
@@ -35,16 +42,23 @@ export function CookieNotice() {
   };
 
   const hidden = path.startsWith("/read");
+  const compact = path.startsWith("/signin") || path.startsWith("/forgot-password");
 
   return (
     <AnimatePresence>
       {visible && !hidden && (
         <motion.div
           key="cookie"
+          id="cookie-notice"
           role="region"
           aria-label="Cookies"
           {...fadeRise}
-          className="surface-lift fixed inset-x-3 bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+12px)] z-40 flex flex-col gap-3 rounded-card p-4 sm:inset-x-auto sm:left-4 sm:max-w-sm md:bottom-6 md:left-6"
+          className={cn(
+            "surface-lift fixed inset-x-3 bottom-[calc(var(--tabbar-h)+var(--loanbar-h,0px)+env(safe-area-inset-bottom)+12px)] z-40 flex rounded-card",
+            compact
+              ? "items-center gap-4 px-4 py-3 sm:inset-x-auto sm:left-4 sm:max-w-md md:left-6 bottom-auto top-[calc(var(--topbar-h)+12px)] lg:left-auto lg:right-6 lg:top-[calc(var(--topbar-h)+16px)]"
+              : "flex-col gap-3 p-4 sm:inset-x-auto sm:left-4 sm:max-w-sm md:bottom-[calc(var(--loanbar-h,0px)+24px)] md:left-6",
+          )}
         >
           <p className="text-sm text-ink-2">
             We use cookies to keep you signed in and remember your reading preferences.{" "}
@@ -52,7 +66,7 @@ export function CookieNotice() {
               Privacy
             </Link>
           </p>
-          <div>
+          <div className="shrink-0">
             <Button size="sm" onClick={accept}>
               Got it
             </Button>

@@ -15,14 +15,23 @@ export type CopyMarksProps = {
   nextDueBack?: string | Date | null;
   /** Put the label under the marks instead of beside them. */
   stacked?: boolean;
+  /** Short sentence for tight bars: "All out, back 17 Dec". */
+  short?: boolean;
   className?: string;
 };
 
 const MAX_MARKS = 20;
 
 /** The availability sentence, also used for aria-label. */
-export function copySentence(total: number, available: number, nextDueBack?: string | Date | null) {
+export function copySentence(total: number, available: number, nextDueBack?: string | Date | null, short = false) {
   if (total <= 0) return { strong: "No copies", rest: " to borrow", tone: "muted" as const };
+  if (available <= 0 && short)
+    return {
+      strong: "All out",
+      // Non-breaking: "back 17 Dec" never splits in a tight bar.
+      rest: nextDueBack ? `, back\u00a0${formatDueDate(nextDueBack).replace(" ", "\u00a0")}` : "",
+      tone: "stamp" as const,
+    };
   if (available <= 0)
     return {
       strong: total === 1 ? "The only copy is out" : `All ${total} out`,
@@ -46,6 +55,7 @@ export function CopyMarks({
   showLabel = true,
   nextDueBack,
   stacked = false,
+  short = false,
   className,
 }: CopyMarksProps) {
   const t = Math.max(0, Math.floor(total || 0));
@@ -58,7 +68,7 @@ export function CopyMarks({
     if (a < t) filled = Math.min(MAX_MARKS - 1, filled);
   }
   const extra = t - drawn;
-  const s = copySentence(t, a, nextDueBack);
+  const s = copySentence(t, a, nextDueBack, short);
   const sentence = `${s.strong}${s.rest}`;
 
   return (

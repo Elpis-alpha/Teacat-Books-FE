@@ -72,6 +72,7 @@ const BookPage = ({ data }: { data: BookPageData }) => {
 
           {/* Desk: full width under the hero on tablets, its own sticky column on desktop. */}
           <aside
+            id="loan-desk"
             aria-label="Borrow or buy"
             className="hidden md:col-span-2 md:mt-10 md:block lg:col-span-3 lg:col-start-10 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:pt-4"
           >
