@@ -1,7 +1,7 @@
 "use client";
 import { motion } from "motion/react";
 import { cn } from "@/source/lib/cn";
-import { formatShortDate } from "@/source/lib/format";
+import { formatDueDate } from "@/source/lib/format";
 import { spring } from "@/source/lib/motion";
 
 export type CopyMarksProps = {
@@ -26,7 +26,7 @@ export function copySentence(total: number, available: number, nextDueBack?: str
   if (available <= 0)
     return {
       strong: total === 1 ? "The only copy is out" : `All ${total} out`,
-      rest: nextDueBack ? `, next due back ${formatShortDate(nextDueBack)}` : "",
+      rest: nextDueBack ? `, next due back ${formatDueDate(nextDueBack)}` : "",
       tone: "stamp" as const,
     };
   if (available === 1) return { strong: "Last copy", rest: " on the shelf", tone: "tea" as const };

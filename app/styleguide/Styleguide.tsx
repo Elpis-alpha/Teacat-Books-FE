@@ -673,7 +673,7 @@ function OverlaysDemo() {
         open={dlg}
         onOpenChange={setDlg}
         title="Borrow copy No. 07?"
-        description="You can keep it for 14 days. It returns itself at midnight UTC on the due date."
+        description="You can keep it for 14 days. It returns itself at the end of its last day (UTC)."
         footer={
           <>
             <Button variant="secondary" onClick={() => setDlg(false)}>Not now</Button>
@@ -800,7 +800,7 @@ function NavDemo() {
       </Panel>
       <Panel>
         <Accordion type="single" collapsible defaultValue="a">
-          <AccordionItem value="a" title="How long is a loan?">Fourteen days. The copy returns itself at midnight UTC on the due date.</AccordionItem>
+          <AccordionItem value="a" title="How long is a loan?">Fourteen days. The copy returns itself at the end of its last day (UTC).</AccordionItem>
           <AccordionItem value="b" title="Can I borrow two books?">One loan at a time, so every copy keeps moving.</AccordionItem>
         </Accordion>
       </Panel>
@@ -872,11 +872,11 @@ function DisplayDemo() {
         </div>
       </Panel>
       <div className="flex flex-col gap-4">
-        <Callout tone="info">Loans return themselves at midnight UTC.</Callout>
+        <Callout tone="info">Loans return themselves at the end of their last day (UTC).</Callout>
         <Callout tone="tea" title="Borrowing paused" action={<Button size="sm" variant="secondary">Why?</Button>}>
           You returned a book late, so you can borrow again on 17 Dec 2026.
         </Callout>
-        <Callout tone="stamp" title="This copy is overdue">It goes back on the shelf at midnight UTC.</Callout>
+        <Callout tone="stamp" title="This copy is overdue">It goes back on the shelf at the end of the day (UTC).</Callout>
         <Callout tone="leaf">Your review was sent. It appears once a librarian has read it.</Callout>
         <Panel>
           <DataList

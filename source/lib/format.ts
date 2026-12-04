@@ -67,16 +67,59 @@ export function pluralize(
   return includeCount ? `${count} ${word}` : word;
 }
 
+/*
+ * Due dates. The back end stores a loan's end (`holdEndDate`) as 00:00 UTC at
+ * the end of the last day: a loan taken on 3 Dec ends at 18 Dec 00:00 UTC, and
+ * its last day is 17 Dec. So a due date is always shown as the UTC calendar day
+ * of `dueAt − 1 ms` ("17 Dec" in every time zone), and days left count UTC
+ * calendar days up to that day.
+ */
+
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const utcParts = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "numeric",
+  year: "numeric",
+});
+
+/** The last day of a loan as a UTC midnight timestamp, or null. */
+export function dueDay(dueAt: DateInput): number | null {
+  const due = toDate(dueAt);
+  if (!due) return null;
+  const last = new Date(due.getTime() - 1);
+  return Date.UTC(last.getUTCFullYear(), last.getUTCMonth(), last.getUTCDate());
+}
+
+/** The UTC calendar day of `d` as a UTC midnight timestamp. */
+export function utcDay(d: Date): number {
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
 /**
- * Whole days left before `dueAt`. 0 means it is due within 24 hours,
- * 1 means due tomorrow, negative means overdue by that many days.
+ * The last day of a loan: "17 Dec" (or "17 Dec 2026" with `year`), the same in
+ * every time zone. Use it for every due date (`holdEndDate`, `dueAt`, next due back).
+ */
+export function formatDueDate(dueAt: DateInput, { year = false }: { year?: boolean } = {}): string {
+  const due = toDate(dueAt);
+  if (!due) return "";
+  const parts = utcParts.formatToParts(new Date(due.getTime() - 1));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  const text = `${get("day")} ${SHORT_MONTHS[Number(get("month")) - 1]}`;
+  return year ? `${text} ${get("year")}` : text;
+}
+
+/**
+ * Whole days left on a loan, matching `formatDueDate`: 0 on the last day ("Due
+ * today"), 1 the day before, negative once it has ended (overdue by that many
+ * days, at least 1). Days are UTC calendar days.
  */
 export function daysLeft(dueAt: DateInput, now: Date = new Date()): number {
   const due = toDate(dueAt);
-  if (!due) return 0;
-  const ms = due.getTime() - now.getTime();
-  if (ms <= 0) return -Math.max(1, Math.ceil(-ms / DAY));
-  return Math.floor(ms / DAY);
+  const last = dueDay(dueAt);
+  if (!due || last === null) return 0;
+  if (due.getTime() <= now.getTime()) return -Math.max(1, Math.round((utcDay(now) - last) / DAY));
+  return Math.round((last - utcDay(now)) / DAY);
 }
 
 export type LoanState = "active" | "due-soon" | "overdue";

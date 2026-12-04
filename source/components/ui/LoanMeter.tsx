@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { cn } from "@/source/lib/cn";
-import { daysLeft, pluralize, toDate } from "@/source/lib/format";
+import { daysLeft, dueDay, pluralize, toDate, utcDay } from "@/source/lib/format";
 import { useMounted } from "@/source/lib/hooks/useMounted";
 
 export type LoanMeterProps = {
@@ -44,10 +44,13 @@ export function LoanMeter({
   const start = toDate(borrowedAt);
   const end = toDate(dueAt);
   const now = nowProp ?? new Date(tick);
-  const total = start && end ? Math.max(1, Math.round((end.getTime() - start.getTime()) / DAY)) : 14;
+  // UTC calendar days, like formatDueDate/daysLeft: borrowed 3 Dec, last day
+  // 17 Dec = 14 segments, 14 days left on the first day.
+  const last = dueDay(end);
+  const total = start && last !== null ? Math.max(1, Math.round((last - utcDay(start)) / DAY)) : 14;
   const left = end ? daysLeft(end, now) : 0;
   const overdue = !!end && end.getTime() <= now.getTime();
-  const elapsed = start ? Math.max(0, Math.min(total, Math.floor((now.getTime() - start.getTime()) / DAY))) : 0;
+  const elapsed = start ? Math.max(0, Math.min(total, Math.round((utcDay(now) - utcDay(start)) / DAY))) : 0;
   const soon = !overdue && left <= 3;
   const remainingColor = overdue ? "bg-stamp" : soon ? "bg-tea" : "bg-leaf";
 

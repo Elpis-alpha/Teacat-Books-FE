@@ -1,7 +1,7 @@
 "use client";
 import { BookmarkSimpleIcon, BooksIcon } from "@phosphor-icons/react";
 import { cn } from "@/source/lib/cn";
-import { authorOf, formatShortDate } from "@/source/lib/format";
+import { authorOf, formatDueDate } from "@/source/lib/format";
 import { Book, BOOK_WIDTHS, type BookSize } from "./Book";
 import { CopyMarks } from "./CopyMarks";
 import { Price } from "./Price";
@@ -79,10 +79,10 @@ function Ownership({
         <span>
           <span className="sr-only">Borrowed, due </span>
           <span aria-hidden>Due </span>
-          {formatShortDate(dueAt)}
+          {formatDueDate(dueAt)}
         </span>
       ) : dueAt ? (
-        `Borrowed, due ${formatShortDate(dueAt)}`
+        `Borrowed, due ${formatDueDate(dueAt)}`
       ) : (
         "Borrowed"
       )}

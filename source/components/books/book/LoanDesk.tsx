@@ -17,7 +17,7 @@ import {
   LoanSlip,
 } from "@/source/components/ui";
 import { cn } from "@/source/lib/cn";
-import { copyNo, formatDate, formatPrice, formatShortDate, loanState } from "@/source/lib/format";
+import { copyNo, formatDate, formatDueDate, formatPrice, loanState } from "@/source/lib/format";
 import { fade } from "@/source/lib/motion";
 import type { LoanDesk as Desk } from "./useLoanDesk";
 
@@ -108,7 +108,7 @@ function OpenDesk({ desk, block }: { desk: Desk; block: Extract<Desk["state"], {
             All copies are out
           </Button>
           <Helper>
-            {desk.nextDueBack ? `Next one is due back ${formatShortDate(desk.nextDueBack)}. ` : ""}
+            {desk.nextDueBack ? `Next one is due back ${formatDueDate(desk.nextDueBack)}. ` : ""}
             <a href="#copies" className="font-semibold text-leaf underline underline-offset-4">
               See who has them
             </a>

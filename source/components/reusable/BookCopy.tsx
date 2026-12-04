@@ -6,7 +6,7 @@ import { Avatar, Tooltip } from "@/source/components/ui";
 import { holderOf } from "@/source/components/books/book/utils";
 import type { PageCopy } from "@/source/components/books/book/types";
 import { cn } from "@/source/lib/cn";
-import { copyNo, formatShortDate } from "@/source/lib/format";
+import { copyNo, formatDueDate, formatShortDate } from "@/source/lib/format";
 
 /**
  * A numbered copy as a small paper token ("No. 04"). Paper-toned like the
@@ -140,7 +140,7 @@ export function CopyCaption({ copy, now, linkHolder = true }: { copy: PageCopy; 
       )}
       {due && (
         <span className={cn("tabular-nums", overdue ? "font-semibold text-stamp" : "text-ink-3")}>
-          {overdue ? "overdue" : `due back ${formatShortDate(due)}`}
+          {overdue ? "overdue" : `due back ${formatDueDate(due)}`}
         </span>
       )}
     </span>

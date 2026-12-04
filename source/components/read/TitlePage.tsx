@@ -3,7 +3,7 @@ import { ListIcon, TextAaIcon } from "@phosphor-icons/react";
 import { memo } from "react";
 import { Book, Button, LoanMeter } from "@/source/components/ui";
 import { useMounted } from "@/source/lib/hooks";
-import { copyNo, formatShortDate, pluralize } from "@/source/lib/format";
+import { copyNo, formatDueDate, formatShortDate, pluralize } from "@/source/lib/format";
 import type { ReaderBook, ReaderLoan } from "./types";
 
 type Props = {
@@ -83,7 +83,7 @@ function TitlePageImpl({
             <div className="mt-8 w-full max-w-sm">
               <p className="mb-2 text-sm text-ink-2">
                 Copy No. {copyNo(loan.copyNumber)}
-                {mounted && `, due back ${formatShortDate(loan.dueAt)}`}
+                {mounted && `, due back ${formatDueDate(loan.dueAt)}`}
               </p>
               <LoanMeter borrowedAt={loan.borrowedAt} dueAt={loan.dueAt} />
             </div>

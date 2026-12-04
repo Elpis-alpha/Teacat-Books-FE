@@ -18,7 +18,7 @@ import { hasStarted, ReadProgress } from "@/source/components/mybooks/ReadProgre
 import type { LoanData } from "@/source/components/mybooks/types";
 import { useAppDispatch } from "@/source/store/hooks";
 import { setModal } from "@/source/store/slice/UIslice";
-import { authorOf, dueSentence, formatDate, formatPrice, loanState } from "@/source/lib/format";
+import { authorOf, formatDueDate, formatPrice, loanState } from "@/source/lib/format";
 import { notify } from "@/source/lib/notify";
 
 const COLLAPSE_AFTER_MS = 1300;
@@ -161,7 +161,7 @@ const BorrowedBook = ({ loan, onReturned }: Props) => {
             <p className="max-w-[340px] text-center text-sm text-ink-3 lg:text-right" aria-live="polite">
               {returned
                 ? "Returned. This copy is back on the shelf."
-                : `${dueSentence(dueAt)}, due ${formatDate(dueAt)}`}
+                : `Due back ${formatDueDate(dueAt, { year: true })}`}
             </p>
           </div>
         )}

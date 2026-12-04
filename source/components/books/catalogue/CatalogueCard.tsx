@@ -1,6 +1,6 @@
 "use client";
 import { BookmarkSimpleIcon, BooksIcon } from "@phosphor-icons/react";
-import { authorOf, formatShortDate } from "@/source/lib/format";
+import { authorOf, formatDueDate } from "@/source/lib/format";
 import { Book, CopyMarks, Price, Rating, TransitionLink } from "@/source/components/ui";
 import type { CatalogueBook } from "./params";
 
@@ -50,7 +50,7 @@ export function CatalogueCard({
           {mine === "borrowed" && (
             <span className="inline-flex items-center gap-1.5 text-leaf">
               <BookmarkSimpleIcon weight="fill" aria-hidden className="size-3.5" />
-              {dueAt ? `Borrowed, due ${formatShortDate(dueAt)}` : "Borrowed"}
+              {dueAt ? `Borrowed, due ${formatDueDate(dueAt)}` : "Borrowed"}
             </span>
           )}
           {mine === "bought" && (

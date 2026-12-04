@@ -2,7 +2,7 @@
 import { motion, useAnimate } from "motion/react";
 import { useEffect } from "react";
 import { cn } from "@/source/lib/cn";
-import { copyNo, formatDate, isoDate } from "@/source/lib/format";
+import { copyNo, formatDate, formatDueDate, isoDate } from "@/source/lib/format";
 import { usePrefersReducedMotion } from "@/source/lib/hooks/useMediaQuery";
 import { dur, ease, spring } from "@/source/lib/motion";
 
@@ -89,7 +89,8 @@ export function LoanSlip({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const due = formatDate(dueAt);
+  const due = formatDueDate(dueAt, { year: true });
+  const dueShort = formatDueDate(dueAt);
   const label =
     `Loan slip${bookTitle ? ` for ${bookTitle}` : ""}: copy number ${copyNumber}` +
     `${totalCopies ? ` of ${totalCopies}` : ""}, borrowed ${formatDate(borrowedAt)}, due back ${due}` +
@@ -176,7 +177,7 @@ export function LoanSlip({
             Returned {returnedAt ? formatDate(returnedAt) : ""}
           </span>
         ) : (
-          <p className="min-w-0 text-xs opacity-60">Returns itself at midnight UTC</p>
+          <p className="min-w-0 text-xs opacity-60">Returns itself at the end of <span className="whitespace-nowrap">{dueShort} (UTC).</span></p>
         )}
         {state === "overdue" && (
           // Second stamp, in flow at the right: it can never cover the note or the date.

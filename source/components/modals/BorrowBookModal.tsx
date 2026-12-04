@@ -23,7 +23,7 @@ import {
   useModalSlot,
 } from "@/source/components/ui";
 import { useUser } from "@/source/lib/auth";
-import { authorOf, copyNo, formatDate, formatShortDate, loanState, toDate } from "@/source/lib/format";
+import { authorOf, copyNo, formatDate, formatDueDate, loanState, toDate } from "@/source/lib/format";
 import { usePaginated } from "@/source/lib/hooks";
 import { dur, ease, fade, fadeRise } from "@/source/lib/motion";
 import { useAppDispatch } from "@/source/store/hooks";
@@ -118,11 +118,11 @@ function Stamped({ loan, book }: { loan: Loan; book: PageBook | null }) {
         className="flex flex-col items-center gap-2"
       >
         <p className="font-display text-h3 text-ink" role="status">
-          It’s yours until {formatShortDate(loan.dueAt)}.
+          It’s yours until {formatDueDate(loan.dueAt)}.
         </p>
         <p className="max-w-[38ch] text-sm text-ink-2 text-pretty">
-          Copy No. {copyNo(loan.copyNumber)} returns itself at midnight UTC on {formatDate(loan.dueAt)}. You can
-          return it sooner from the book page or My books.
+          Copy No. {copyNo(loan.copyNumber)} returns itself at the end of {formatDueDate(loan.dueAt)} (UTC). You
+          can return it sooner from the book page or My books.
         </p>
       </motion.div>
     </div>
@@ -393,7 +393,7 @@ export default function BorrowBookModal() {
 
   return (
     <ModalShell
-      title={loan ? `It’s yours until ${formatShortDate(loan.dueAt)}` : "Borrow a copy"}
+      title={loan ? `It’s yours until ${formatDueDate(loan.dueAt)}` : "Borrow a copy"}
       hideTitle
       dismissible={!busy}
       footer={footer}

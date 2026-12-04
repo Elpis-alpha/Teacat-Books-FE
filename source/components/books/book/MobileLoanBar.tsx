@@ -3,7 +3,7 @@ import { DotsThreeIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button, CopyMarks, IconButton, Sheet } from "@/source/components/ui";
-import { formatPrice, formatShortDate } from "@/source/lib/format";
+import { formatDueDate, formatPrice } from "@/source/lib/format";
 import { LoanDesk } from "./LoanDesk";
 import type { LoanDesk as Desk } from "./useLoanDesk";
 
@@ -23,7 +23,7 @@ export function MobileLoanBar({ desk }: { desk: Desk }) {
       <p className="text-sm text-ink-2">
         <span className="block font-semibold text-ink">On loan to you</span>
         <span className={state.overdue ? "text-stamp" : undefined}>
-          {state.overdue ? "Overdue" : `Due back ${formatShortDate(state.loan.dueAt)}`}
+          {state.overdue ? "Overdue" : `Due back ${formatDueDate(state.loan.dueAt)}`}
         </span>
       </p>
     );

@@ -4,7 +4,7 @@ import { getApiJson, unwrap } from "@/source/api";
 import routes from "@/source/api/routes";
 import { Badge, BlankSlip, EmptyState, Pagination, Skeleton } from "@/source/components/ui";
 import { cn } from "@/source/lib/cn";
-import { copyNo, formatDate } from "@/source/lib/format";
+import { copyNo, formatDate, formatDueDate } from "@/source/lib/format";
 import { usePaginated } from "@/source/lib/hooks";
 import type { HistoryItem } from "./types";
 
@@ -101,7 +101,7 @@ export function BorrowHistory({ refreshKey }: { refreshKey: number }) {
                 <td className="px-3 py-3.5 tabular-nums text-ink-2">No. {copyNo(h.copyNumber)}</td>
                 <td className="px-3 py-3.5 tabular-nums text-ink-2">{formatDate(h.borrowedAt)}</td>
                 <td className="px-3 py-3.5 tabular-nums text-ink-2">
-                  {h.returnedAt ? formatDate(h.returnedAt) : h.current ? `Due ${formatDate(h.dueAt)}` : "Not recorded"}
+                  {h.returnedAt ? formatDate(h.returnedAt) : h.current ? `Due ${formatDueDate(h.dueAt, { year: true })}` : "Not recorded"}
                 </td>
                 <td className="px-5 py-3.5 text-right">
                   <Status h={h} />
@@ -132,7 +132,7 @@ export function BorrowHistory({ refreshKey }: { refreshKey: number }) {
               <div>
                 <dt className="text-xs text-ink-3">{h.returnedAt || !h.current ? "Returned" : "Due"}</dt>
                 <dd className="tabular-nums text-ink-2">
-                  {h.returnedAt ? formatDate(h.returnedAt) : h.current ? formatDate(h.dueAt) : "Not recorded"}
+                  {h.returnedAt ? formatDate(h.returnedAt) : h.current ? formatDueDate(h.dueAt, { year: true }) : "Not recorded"}
                 </dd>
               </div>
             </dl>
